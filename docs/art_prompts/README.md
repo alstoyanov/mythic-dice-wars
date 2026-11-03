@@ -6,8 +6,8 @@ and paste it as it is, with nothing to fill in. For the reasons behind them, see
 
 | File | What | Prompts |
 |---|---|---|
-| [01_dice_towers.md](01_dice_towers.md) | battle dice towers (tower, tray, tray front): all 7 done; the rules for a new one | 21 |
-| [02_dice_skins.md](02_dice_skins.md) | dice sheets: all done; the rules for a new one | 0 |
+| [01_dice_towers.md](01_dice_towers.md) | battle dice towers (tower, tray, tray front): all 9 done; the rules for a new one | 27 |
+| [02_dice_skins.md](02_dice_skins.md) | dice sheets: all done (Indian face 5 could be redone); the rules for a new one | 1 |
 | [03_realm_themes.md](03_realm_themes.md) | menu backgrounds, frames and buttons for 8 new pantheons | 48 |
 | [04_hud_icons.md](04_hud_icons.md) | war-screen icons | 12 |
 | [05_effects.md](05_effects.md) | effect sprite sheets | 5 |
@@ -17,8 +17,8 @@ and paste it as it is, with nothing to fill in. For the reasons behind them, see
 
 ## Done and in the game
 
-- **Dice towers** for all 7 pantheons (tower, tray, tray front), in
-  `Godot/assets/images/dice-wars/dice_towers/<greece|norse|egypt|china|maya|mesopotamia|yoruba>/` as `tower.jpg`,
+- **Dice towers** for all 9 pantheons (tower, tray, tray front), in
+  `Godot/assets/images/dice-wars/dice_towers/<greece|norse|egypt|china|maya|mesopotamia|yoruba|india|polynesian>/` as `tower.jpg`,
   `tray.jpg` and `tray_front.jpg`. The Norse and Mayan trays were redone straight on; their fronts are cut from
   the tray picture itself, so they fit exactly and no `tray_front.jpg` is needed (`FRONT_FROM_TRAY` in
   `tools/generated_art.py`; the replaced pictures are in `dice_towers/_replaced/`). The Mesopotamian front adds a
@@ -35,11 +35,11 @@ sort it into its folder (the generator's names are random), then add its line to
 
 ## What already exists (do not regenerate)
 
-- **Dice skins** for 15 pantheons: `Godot/assets/images/dice-wars/dice/` (cut into faces by `tools/prepare_assets.py`).
-- **God portraits** for Greek, Norse, Egyptian, Chinese, Mayan, Mesopotamian and Yoruba (Tile Shifter).
-- **Interface themes** for the same 7 realms (Tile Shifter).
-- **God portrait prompts** for Aztec, Celtic, Inca, Inuit, Japanese, Persian, Polynesian, Slavic, Roman, Finnish,
-  Hawaiian, Australian and Indian gods: `tile-shifter-godot/content/realms/_future/<realm>/image_prompts.md`. Generate
+- **Dice skins** for 16 pantheons: `Godot/assets/images/dice-wars/dice/` (cut into faces by `tools/prepare_assets.py`).
+- **God portraits** for Greek, Norse, Egyptian, Chinese, Mayan, Mesopotamian, Yoruba, Indian and Polynesian (Tile Shifter).
+- **Interface themes** for the same 9 realms (Tile Shifter). The Polynesian prompts in 03 are no longer needed.
+- **God portrait prompts** for Aztec, Celtic, Inca, Inuit, Japanese, Persian, Slavic, Roman, Finnish, Hawaiian
+  and Australian gods: `tile-shifter-godot/content/realms/_future/<realm>/image_prompts.md`. Generate
   those once, and both games use them.
 
 ## How to generate the pictures

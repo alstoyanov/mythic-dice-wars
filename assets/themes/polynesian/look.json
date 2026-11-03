@@ -1,0 +1,23 @@
+{
+ "id": "polynesian",
+ "name": "Polynesia",
+ "palette": {
+  "bg_top": "#20261f",
+  "bg_bottom": "#080a07",
+  "panel": "#252a20e8",
+  "border": "#c49a62",
+  "text": "#f6f0e2",
+  "accent": "#3cc2b0",
+  "button": "#3a3326",
+  "hover": "#504633",
+  "pressed": "#29241b",
+  "marker": "#46c36b",
+  "hint": "#ffd23f"
+ },
+ "title_font": "YoungSerif-Regular.ttf",
+ "weather": "frangipani",
+ "panel_margin": 28,
+ "panel_small_margin": 14,
+ "button_margin": 14,
+ "relic_label": "Emblem"
+}

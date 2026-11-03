@@ -1,0 +1,23 @@
+{
+ "id": "indian",
+ "name": "India",
+ "palette": {
+  "bg_top": "#2d1b22",
+  "bg_bottom": "#0f0a0e",
+  "panel": "#2a1920e8",
+  "border": "#e2a63c",
+  "text": "#f8ecd8",
+  "accent": "#ffb347",
+  "button": "#4a2432",
+  "hover": "#64323f",
+  "pressed": "#331921",
+  "marker": "#46c36b",
+  "hint": "#ffd23f"
+ },
+ "title_font": "YatraOne-Regular.ttf",
+ "weather": "marigolds",
+ "panel_margin": 28,
+ "panel_small_margin": 14,
+ "button_margin": 14,
+ "relic_label": "Emblem"
+}

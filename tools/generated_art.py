@@ -10,6 +10,8 @@ a line in TOWER_LAYOUT; if its tray is seen straight on, its front can be cut fr
 Kinds of cutting:
   cutout                   an object on white: the white around it removed (strictly, so white marble
                            stays), only the largest piece kept (stray bits dropped)
+  cutout:<white>           the same, but everything at least this light counts as background (an object
+                           with no white in it, on a white ground with a soft grey shadow: the shadow goes)
   icon                     like cutout, then centred on a square
   fx:<frames to skip>      a row of 8 animation frames on white (smoke, debris): white turned into
                            transparency, frames sliced, the listed frames left out, saved as one strip
@@ -48,7 +50,7 @@ G = "Gemini_Generated_Image_"
 # The dice towers: source folder (Godot/assets/images/dice-wars/dice_towers/<folder>) -> pantheon id.
 # Each folder holds tower.jpg, tray.jpg and tray_front.jpg (not needed where FRONT_FROM_TRAY cuts the front).
 TOWER_FOLDERS = {"greece": "greek", "norse": "norse", "egypt": "egyptian", "china": "chinese", "maya": "mayan",
-                 "mesopotamia": "mesopotamian", "yoruba": "yoruba"}
+                 "mesopotamia": "mesopotamian", "yoruba": "yoruba", "india": "indian", "polynesian": "polynesian"}
 
 # How each tower's pieces fit together in the battle screen, written to towers/<pantheon>/layout.json
 # (missing keys: the defaults in Looks.tower). front: draw tray_front over the dice (off when it does not
@@ -62,7 +64,13 @@ TOWER_LAYOUT = {
     "yoruba": {"tray_width": 0.92, "floor": 0.4, "reach": 0.31},
     "egyptian": {"floor": 0.43, "reach": 0.31},
     "mesopotamian": {"front": False, "floor": 0.36, "reach": 0.31},
+    "indian": {"tray_width": 0.9, "floor": 0.47, "reach": 0.29},
+    "polynesian": {"floor": 0.36, "reach": 0.27},
 }
+
+# Pieces with no white of their own, painted with a soft grey shadow on the white: a lower threshold for the
+# background (see "cutout:<white>"), so the shadow is cut away with it.
+CUTOUT_WHITE = {"indian": 175}
 
 # Trays seen straight on whose front wall is cut from the tray picture instead of a separate tray_front.jpg
 # (pantheon -> where the front rim begins, as a share of the cut-out tray's height).
@@ -71,7 +79,8 @@ FRONT_FROM_TRAY = {"norse": 0.62, "mayan": 0.59}
 # source (relative to Godot/assets/images/dice-wars) -> (target relative to assets/, kind)
 GENERATED = {
     # Dice towers, one per pantheon
-    **{f"dice_towers/{folder}/{part}.jpg": (f"towers/{pantheon}/{part}.png", "cutout")
+    **{f"dice_towers/{folder}/{part}.jpg": (f"towers/{pantheon}/{part}.png",
+                                               f"cutout:{CUTOUT_WHITE[pantheon]}" if pantheon in CUTOUT_WHITE else "cutout")
        for folder, pantheon in TOWER_FOLDERS.items() for part in ("tower", "tray", "tray_front")
        if not (part == "tray_front" and pantheon in FRONT_FROM_TRAY)},
     **{f"dice_towers/{folder}/tray.jpg#front": (f"towers/{pantheon}/tray_front.png", f"front:{FRONT_FROM_TRAY[pantheon]}")
@@ -118,7 +127,7 @@ def _shape_mask(a: np.ndarray, white: int = 244) -> np.ndarray:
     return a.min(axis=2) < white
 
 
-def _cutout(img: Image.Image, white: int = 246) -> Image.Image:
+def _cutout(img: Image.Image, white: int = 246, no_white: bool = False) -> Image.Image:
     """Removes the white around an object: only near-white pixels connected to the picture's edge go, so
     white marble inside the object stays. The 2-pixel rim is softened (white turned into transparency),
     and only the largest piece is kept."""
@@ -144,6 +153,8 @@ def _cutout(img: Image.Image, white: int = 246) -> Image.Image:
             if px.mean() >= 248 and px.std(axis=0).max() < 6:
                 holes |= inner == i
     obj &= ~holes
+    if no_white:  # an object with no white of its own: white seen through small gaps goes too
+        obj &= ~(a.min(axis=2) >= 240)
     alpha = obj.astype(np.float32)
     # The outermost pixels of the object: alpha from how far they are from white (soft edges). Along the
     # outline a little is always kept (the object's edge must not fray); around a hole the near-white edge
@@ -207,9 +218,9 @@ def _fit(img: Image.Image, longest: int) -> Image.Image:
 def process(src: Path, dst: Path, kind: str) -> None:
     img = Image.open(src)
     dst.parent.mkdir(parents=True, exist_ok=True)
-    if kind == "cutout":
+    if kind == "cutout" or kind.startswith("cutout:"):
         small = _fit(img.convert("RGB"), 1024)
-        out = _cutout(small)
+        out = _cutout(small, int(kind.split(":")[1]), no_white=True) if ":" in kind else _cutout(small)
         _fit(out, SIZES["cutout"]).save(dst, optimize=True)
     elif kind.startswith("front:"):
         out = _cutout(_fit(img.convert("RGB"), 1024))

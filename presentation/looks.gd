@@ -13,6 +13,8 @@ const TERRAIN := {
 	"mayan": {"top": Color("93b56c"), "cliff": Color("735e44"), "sea": Color("1b4a3c")},
 	"mesopotamian": {"top": Color("ddb688"), "cliff": Color("94654a"), "sea": Color("23485a")},
 	"yoruba": {"top": Color("d3b37e"), "cliff": Color("8e4a2e"), "sea": Color("1d4638")},  # savanna on red laterite
+	"indian": {"top": Color("bdb571"), "cliff": Color("8f5a3c"), "sea": Color("1c4a63")},  # mustard fields on red sandstone
+	"polynesian": {"top": Color("7fae5e"), "cliff": Color("3f3a36"), "sea": Color("1b6b74")},  # green islands of black lava, a turquoise lagoon
 }
 
 ## The players' colours (seat order).

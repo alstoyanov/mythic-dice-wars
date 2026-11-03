@@ -151,3 +151,43 @@ A dice tray for a board game: a round carved wooden Ifa divination tray with a b
 ```
 Only the front rim of the dice tray from the previous picture (a round carved wooden Ifa divination tray with a bronze rim), seen from the same angle: a thin horizontal strip, the near edge of the tray and nothing else, as if the rest of the tray had been cut away. Same material, decoration and light. Centred on a plain pure white background. No text, no letters, no numbers, no signature, no border, no frame. Match the style, colours and light of the earlier pictures in this conversation.
 ```
+
+## Indian
+
+### `tower.png`
+
+```
+A tall ornate dice tower for a board game, seen straight from the front, upright, made of warm carved sandstone with polished brass details in the style of a Hindu temple tower, decorated with tiers of carved lotus petals, small rounded pinnacles, a frieze of carved elephants along the base, small brass bells hanging from the cornices and a golden finial shaped like a water pot on the top. A square chimney-like tower about three times as tall as it is wide, with an open slot at the top where dice are dropped in and an arched opening at the bottom where they tumble out. It stands on a flat base with nothing in front of it. Hand-painted, highly detailed game-asset illustration, lit from the top left, rich but natural colours. Centred on a plain pure white background with a generous margin. No dice, no people, no gods. No text, no letters, no numbers, no Sanskrit or Devanagari script, no Om symbol, no signature, no border, no frame.
+```
+
+### `tray.png`
+
+```
+A dice tray for a board game: a shallow round polished brass thali plate with a raised rim of embossed lotus petals, set in a low ring of warm carved sandstone with polished brass details in the style of a Hindu temple tower to match a dice tower, seen from the front and slightly from above so the empty flat floor of the tray is visible. About three times as wide as it is deep. Hand-painted, highly detailed game-asset illustration, lit from the top left. Centred on a plain pure white background with a generous margin. No dice, nothing inside the tray. No text, no letters, no numbers, no Sanskrit or Devanagari script, no signature, no border, no frame. Match the style, colours and light of the earlier pictures in this conversation.
+```
+
+### `tray_front.png`
+
+```
+Only the front rim of the dice tray from the previous picture (a shallow round brass thali plate with a raised rim of embossed lotus petals, in a low ring of carved sandstone), seen from the same angle: a thin horizontal strip, the near edge of the tray and nothing else, as if the rest of the tray had been cut away. Same material, decoration and light. Centred on a plain pure white background. No text, no letters, no numbers, no signature, no border, no frame. Match the style, colours and light of the earlier pictures in this conversation.
+```
+
+## Polynesian
+
+### `tower.png`
+
+```
+A tall ornate dice tower for a board game, seen straight from the front, upright, made of dark polished carved koa wood with mother-of-pearl shell inlay in the style of a carved Polynesian meeting-house post, decorated with bands of geometric tapa-cloth patterns, rows of shark-tooth triangles, ocean-wave spirals, lashings of braided coconut-fibre cord and a small carved outrigger-canoe prow on the top. A square chimney-like tower about three times as tall as it is wide, with an open slot at the top where dice are dropped in and an arched opening at the bottom where they tumble out. It stands on a flat base with nothing in front of it. Hand-painted, highly detailed game-asset illustration, lit from the top left, rich but natural colours. Centred on a plain pure white background with a generous margin. No dice, no people, no carved faces or figures. No text, no letters, no numbers, no signature, no border, no frame.
+```
+
+### `tray.png`
+
+```
+A dice tray for a board game: a wide, shallow round carved wooden bowl on short legs, like a Polynesian kava bowl, with a rim of mother-of-pearl shell inlay, made of dark polished carved koa wood with bands of geometric tapa-cloth patterns to match a dice tower, seen from the front and slightly from above so the empty flat floor of the bowl is visible. About three times as wide as it is deep. Hand-painted, highly detailed game-asset illustration, lit from the top left. Centred on a plain pure white background with a generous margin. No dice, nothing inside the bowl. No text, no letters, no numbers, no signature, no border, no frame. Match the style, colours and light of the earlier pictures in this conversation.
+```
+
+### `tray_front.png`
+
+```
+Only the front rim of the dice tray from the previous picture (a wide, shallow round carved wooden kava bowl with a rim of mother-of-pearl shell inlay), seen from the same angle: a thin horizontal strip, the near edge of the bowl and its front legs and nothing else, as if the rest of the bowl had been cut away. Same material, decoration and light. Centred on a plain pure white background. No text, no letters, no numbers, no signature, no border, no frame. Match the style, colours and light of the earlier pictures in this conversation.
+```

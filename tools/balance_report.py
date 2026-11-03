@@ -266,10 +266,10 @@ def main() -> None:
     if duels:
         m = fits["duel"]["pantheons"]
         idx = {pid: k for k, pid in enumerate(pan_ids)}
-        obs = np.zeros((7, 7))
-        exp = np.zeros((7, 7))
-        var = np.zeros((7, 7))
-        cnt = np.zeros((7, 7))
+        obs = np.zeros((len(pan_ids), len(pan_ids)))
+        exp = np.zeros((len(pan_ids), len(pan_ids)))
+        var = np.zeros((len(pan_ids), len(pan_ids)))
+        cnt = np.zeros((len(pan_ids), len(pan_ids)))
         for gi, g in enumerate(duels):
             a, b = g["players"][0]["pantheon"], g["players"][1]["pantheon"]
             if a == b:

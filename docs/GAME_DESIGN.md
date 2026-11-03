@@ -216,7 +216,7 @@ Each player picks a **pantheon** and then two of its gods:
 **Rules for gods**
 - A boon or bane only changes numbers and permissions that already exist (bonuses, caps, limits, where dice go). It never adds a new kind of turn, so the rules stay learnable.
 - Effects stack: numbers add up, flags combine with "or", multipliers multiply, limits take the lowest value.
-- Each pantheon has **3 primary + 3 secondary** gods in the POC. Twelve per pantheon is the goal for release (the portraits already exist for 7 pantheons, see §6).
+- Each pantheon has **3 primary + 3 secondary** gods in the POC. Twelve per pantheon is the goal for release (the portraits already exist for 9 pantheons, see §6).
 - **[LATER] Crossover wars:** pick a primary and a secondary from *different* pantheons (Zeus + Loki). This is a war option, off by default, because pantheon identity matters for the look.
 
 ### 5.2 Effect vocabulary [POC]
@@ -361,7 +361,9 @@ These tables are generated from `core/god_catalog.gd` (after the second balance 
 | Mayan | ✔ jungle stone | 12 | ✔ | ✔ |
 | Mesopotamian | ✔ fired clay | 12 | ✔ | ✔ |
 | Yoruba | ✔ carved iroko and bronze | 12 | ✔ | ✔ |
-| Aztec, Celtic, Inca, Inuit, Japanese, Persian, Polynesian, Slavic | ✔ | ✘ (to make) | ✘ (to make) | — |
+| Indian | ✔ sandstone and brass | 12 | ✔ | ✔ |
+| Polynesian | ✔ dark wood and brass | 12 | ✔ | ✔ |
+| Aztec, Celtic, Inca, Inuit, Japanese, Persian, Slavic | ✔ | ✘ (to make) | ✘ (to make) | — |
 
 Yoruba became playable as soon as its dice arrived (the portraits and theme already existed). Every dice skin is a 3 × 2 sheet of faces read as **values 1–6**. The faces are **count-coded**: 1 emblem, 2 crossed weapons, 3 creatures, 4 pillars, 5 objects, 6 rays. The value can be read without numbers. `tools/prepare_assets.py` cuts them out.
 
@@ -376,7 +378,7 @@ Yoruba became playable as soon as its dice arrived (the portraits and theme alre
 - **Celtic:** the Dagda, Brigid, Lugh / the Morrígan, Cernunnos, Manannán.
 - **Japanese:** Amaterasu, Susanoo, Hachiman / Raijin, Inari, Izanami.
 - **Slavic:** Perun, Mokosh, Svarog / Veles, Morana, Stribog.
-- **Inca, Inuit, Persian, Polynesian:** Inti, Pachamama, Viracocha / Sedna, Sila, Tulugaak / Ahura Mazda, Mithra, Anahita / Māui, Pele, Tangaroa.
+- **Inca, Inuit, Persian:** Inti, Pachamama, Viracocha / Sedna, Sila, Tulugaak / Ahura Mazda, Mithra, Anahita.
 
 ---
 
@@ -434,7 +436,7 @@ A **hand-painted diorama**: a floating island of raised land, seen from a fixed 
 - Zoom (wheel, pinch, trackpad) and pan (drag) make a detailed view available on every screen.
 
 **Battles [POC].**
-- **Over the whole screen.** The map dims, the attacker slides in from the left and the defender from the right (on a tall screen from the top and the bottom), each with their pantheon's **dice tower** (all 7 pantheons have their own; a new pantheon borrows another's until its art exists), and "VS" pops in between. Tower and tray are scaled to the room. The pieces of each tower fit together by a small layout (`assets/towers/<pantheon>/layout.json`, written by the asset tool): where the dice row sits on the tray floor, how wide it spreads, the tray's size, and whether the tray front is drawn over the dice (left out where it does not match the tray's shape; for a tray painted straight on, the front can be cut from the tray picture itself, so it fits exactly); the dice are as big as the tray allows: about 100 px for up to three dice on a laptop screen, one row up to five, two staggered rows for more. The dice tumble out of the tower's arch into the tray (0.8 s at normal speed; battle speed 1×, 2× or 6×, computer turns at least 2×) and settle. **Both rolls stay in view**: the losing side's dice are not hidden or destroyed. Then everything fades back to the map, where the outcome plays (dust, a flash, "+N" / "−N"). An arc arrow on the map links attacker and defender.
+- **Over the whole screen.** The map dims, the attacker slides in from the left and the defender from the right (on a tall screen from the top and the bottom), each with their pantheon's **dice tower** (all 9 pantheons have their own; a new pantheon borrows another's until its art exists), and "VS" pops in between. Tower and tray are scaled to the room. The pieces of each tower fit together by a small layout (`assets/towers/<pantheon>/layout.json`, written by the asset tool): where the dice row sits on the tray floor, how wide it spreads, the tray's size, and whether the tray front is drawn over the dice (left out where it does not match the tray's shape; for a tray painted straight on, the front can be cut from the tray picture itself, so it fits exactly); the dice are as big as the tray allows: about 100 px for up to three dice on a laptop screen, one row up to five, two staggered rows for more. The dice tumble out of the tower's arch into the tray (0.8 s at normal speed; battle speed 1×, 2× or 6×, computer turns at least 2×) and settle. **Both rolls stay in view**: the losing side's dice are not hidden or destroyed. Then everything fades back to the map, where the outcome plays (dust, a flash, "+N" / "−N"). An arc arrow on the map links attacker and defender.
 - **How the gods changed the roll.** Under each tray the total is taken apart: the sum of the dice, then every bonus or penalty with the god and power behind it ("+2 Ares · Bloodlust", "−1 Ares · Reckless", "+5 Guanyin · Mercy (ward)", "+4 Thor · Opening Thunder (first attack)"), then what the gods did to the dice themselves ("Ra · Sun's Glare: no 1s", "Odin · Wisdom of the Runes: 1s rolled again"). A die whose 1 was rolled again has a gold frame and a small "1→". Below the verdict: how a tie was decided and what the gods did after the battle ("Guan Yu · Loyal Blade: +1 die on the conquered land", "Frigg · Hearth and Home: +1 die for holding", "Sekhmet · Unquenchable Wrath: another territory loses 2"). The same bonuses are listed in the status bar when hovering a target, before attacking.
 - **How long the result stays (Settings, "Battle result shown"):** Brief 0.8 s, Normal 1.8 s, Long 3.5 s, or **Until I press Continue** (also a click on the map, Enter or Space). The battle screen opens for the player's own attacks. **The computer's attacks**, on the player as well as between rivals, are shown only on the map: the arc arrow for 1 s (whatever the battle speed), then the outcome; the rolls are not shown. "Show the computer's battles" (Settings, off by default) puts them on the battle screen too (attacks on the player hold like the player's own; battles between rivals stay brief).
 - On the map after a battle: a conquered territory flashes gold and the new owner's colour washes across it from the attacker's side. Dust puffs on the stack that was reduced to 1.
@@ -679,7 +681,7 @@ A release APK for a store needs a release keystore (Project > Export > Android >
 
 ### 14.1 What is in it
 - A complete war against 1–7 computer rivals, on a generated isometric island of 18/28/40 territories that fits the screen's shape.
-- 7 pantheons × 6 gods (42), all effect keys, favour and 3 kinds of miracle, secondary-god awakening.
+- 9 pantheons × 6 gods (54), all effect keys, favour and 3 kinds of miracle, secondary-god awakening.
 - Three AI levels with exact odds, anti-stall, miracle use.
 - Isometric map with elevation, cliffs, borders, selection, target pulses, zoom/pan/pinch, dice towers built from the real dice skins, count badges, collapse when zoomed out.
 - Battle panel with the real dice faces, bonuses and the outcome. Reinforcement and penalty floaters, banners for awakening and elimination, victory and defeat overlays.
@@ -705,7 +707,7 @@ godot --path . res://tests/screenshots.tscn -- --out=<folder> [--size=540x960] [
 |---|---|---|
 | **M0 — POC** ✔ | This build. | done |
 | **M1 — Vertical slice** | Music and SFX for 2 realms, a logo, pause / save / resume, hotseat, seat setup, mobile player strip, colour-blind emblems. | 4–6 weeks |
-| **M2 — Content complete (launch set)** | 7 pantheons × 12 gods, balance at 2,000-war sims + playtests, Daily Omen, localisation (EN + 3), exports (Win, Web, Android). | 8–10 weeks |
+| **M2 — Content complete (launch set)** | 9 pantheons × 12 gods, balance at 2,000-war sims + playtests, Daily Omen, localisation (EN + 3), exports (Win, Web, Android). | 8–10 weeks |
 | **M3 — Launch** | Store pages, trailer (from the screenshot test), analytics (opt-in), crash reporting. | 2 weeks |
 | **M4 — Campaign** | Eras of Myth for Greek and Norse, boss gods, unlocks. | 6–8 weeks |
 | **M5 — Online** | Done as a POC (ONLINE.md): ranked duel and war of four, rooms of 2–6, ranking points, replays. Left: fog of war online (per-player events), spectators, seasons, push notifications for long-running wars. | 3 weeks |

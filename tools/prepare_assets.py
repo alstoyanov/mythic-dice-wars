@@ -43,6 +43,7 @@ DICE_SKINS = {
     "inuit": "dice_inuit.jpg", "japanese": "dice_japan.jpg", "mayan": "dice_mayan.jpg",
     "mesopotamian": "dice_messopotamia.jpg", "norse": "dice_norse.jpg", "persian": "dice_persian.jpg",
     "polynesian": "dice_polynesian.jpg", "slavic": "dice_slavic.jpg", "yoruba": "dice_yoruba.jpg",
+    "indian": "dice_india.jpg",
 }
 
 # pantheon id -> (Tile Shifter realm folder, Tile Shifter theme folder)
@@ -54,6 +55,8 @@ PANTHEONS = {
     "mayan": ("mayan", "mayan"),
     "mesopotamian": ("mesopotamian", "mesopotamian"),
     "yoruba": ("yoruba", "yoruba"),
+    "indian": ("indian", "indian"),
+    "polynesian": ("polynesian", "polynesian"),
 }
 
 SFX = ["click_003", "tick_002", "back_002", "maximize_006", "toggle_002", "win", "lose", "place", "pick",
