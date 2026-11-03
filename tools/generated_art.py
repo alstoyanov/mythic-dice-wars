@@ -25,6 +25,9 @@ Kinds of cutting:
   front:<share>            a tray's front wall cut from the tray itself (cutout, then everything above
                            <share> of its height made transparent, the size kept): it fits the tray exactly
   picture:<longest side>   a whole painting (key art): scaled down and saved as it is (JPEG for .jpg)
+  pieces:<n>               n objects side by side on white (obstacle pieces): each cut out on its own, left
+                           to right, saved as 1.png ... n.png next to the target (at most 256 pixels high)
+  pieces:<n>:mist          the same, with the pale grey (mist, smoke) made see-through
   appicon:<x0,y0,x1,y1,r>:<side>
                            the app icon: the generator paints the rounded square on a background, so the
                            square (box x0..x1, y0..y1 in the source, corner radius r) is cut out, its
@@ -75,6 +78,22 @@ CUTOUT_WHITE = {"indian": 175}
 # Trays seen straight on whose front wall is cut from the tray picture instead of a separate tray_front.jpg
 # (pantheon -> where the front rim begins, as a share of the cut-out tray's height).
 FRONT_FROM_TRAY = {"norse": 0.62, "mayan": 0.59}
+
+# The obstacle styles of the campaigns' maps (docs/art_prompts/09_obstacles.md): obstacles/<style>.jpg, four
+# pieces in a row, cut into assets/obstacles/<style>/1.png ... 4.png. Only the raised kinds have pieces.
+OBSTACLE_STYLES = ["mountains_snow", "mountains_rock", "mountains_karst", "mountains_granite", "mountains_volcanic",
+                   "forest_pine", "forest_broadleaf", "forest_jungle", "forest_bamboo"]
+MISTY_STYLES = ["mountains_karst", "mountains_volcanic"]  # mist around the pillars, smoke over the craters
+# The campaigns (docs/art_prompts/10_campaigns.md): campaigns/<id>/map.jpg and scene.jpg.
+CAMPAIGNS = ["long_winter", "two_lands", "between_rivers", "ganga", "middle_kingdom", "jaguar_jungle", "crossroads",
+             "great_ocean"]
+# Pictures that may not exist yet: made when they do, skipped quietly when not.
+OPTIONAL = {
+    **{f"obstacles/{st}.jpg": (f"obstacles/{st}/1.png", "pieces:4" + (":mist" if st in MISTY_STYLES else ""))
+       for st in OBSTACLE_STYLES},
+    **{f"campaigns/{c}/{part}.jpg": (f"campaigns/{c}/{part}.jpg", "picture:1600") for c in CAMPAIGNS
+       for part in ("map", "scene")},
+}
 
 # source (relative to Godot/assets/images/dice-wars) -> (target relative to assets/, kind)
 GENERATED = {
@@ -175,6 +194,16 @@ def _cutout_bbox(img: Image.Image) -> tuple[int, int, int, int]:
     a = _rgb(img)
     ys, xs = np.nonzero(a.min(axis=2) < 236)
     return int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max())
+
+
+def _mist(img: Image.Image) -> Image.Image:
+    """Makes the pale grey of a cut-out piece (mist, smoke) partly see-through, the palest the most."""
+    a = np.asarray(img.convert("RGBA")).astype(np.float32)
+    rgb = a[..., :3]
+    pale = np.clip((rgb.min(axis=2) - 185.0) / 45.0, 0.0, 1.0)
+    grey = np.clip((32.0 - (rgb.max(axis=2) - rgb.min(axis=2))) / 16.0, 0.0, 1.0)
+    a[..., 3] *= 1.0 - 0.6 * pale * grey
+    return Image.fromarray(a.astype(np.uint8), "RGBA")
 
 
 def _white_to_alpha(img: Image.Image, glow: bool = False) -> Image.Image:
@@ -297,6 +326,28 @@ def process(src: Path, dst: Path, kind: str) -> None:
         offset = (layer - inner.size[0]) // 2
         canvas.paste(inner, (offset, offset), mask)
         canvas.resize((int(side), int(side)), Image.LANCZOS).convert("RGBA").save(dst, optimize=True)
+    elif kind.startswith("pieces:"):
+        n = int(kind.split(":")[1])
+        small = _fit(img.convert("RGB"), 2048)
+        a = _rgb(small)
+        light = a.min(axis=2) >= 240
+        labels, _count = ndimage.label(light)
+        edge = np.unique(np.concatenate([labels[0], labels[-1], labels[:, 0], labels[:, -1]]))
+        objects, count = ndimage.label(~np.isin(labels, edge[edge > 0]))
+        sizes = ndimage.sum(np.ones(objects.shape), objects, range(1, count + 1))
+        biggest = sorted(np.argsort(sizes)[::-1][:n] + 1,
+                         key=lambda i: ndimage.center_of_mass(objects == i)[1])  # left to right
+        for k, i in enumerate(biggest, start=1):
+            ys, xs = np.nonzero(objects == i)
+            pad = 6
+            box = (max(0, xs.min() - pad), max(0, ys.min() - pad), min(a.shape[1], xs.max() + pad + 1),
+                   min(a.shape[0], ys.max() + pad + 1))
+            piece = _cutout(small.crop(box))
+            if kind.endswith(":mist"):
+                piece = _mist(piece)
+            if piece.size[1] > 256:
+                piece = piece.resize((round(piece.size[0] * 256 / piece.size[1]), 256), Image.LANCZOS)
+            piece.save(dst.parent / f"{k}.png", optimize=True)
     elif kind.startswith("empty:"):
         n = int(kind.split(":")[1])
         Image.new("RGBA", (n, n), (0, 0, 0, 0)).save(dst, optimize=True)
@@ -314,6 +365,12 @@ def prepare(source_root: Path, project_assets: Path) -> list[Path]:
         dst = project_assets / target
         process(src, dst, kind)
         made.append(dst)
+    for rel, (target, kind) in OPTIONAL.items():
+        src = source_root / rel
+        if src.exists():
+            dst = project_assets / target
+            process(src, dst, kind)
+            made.append(dst)
     for pantheon, layout in TOWER_LAYOUT.items():
         dst = project_assets / "towers" / pantheon / "layout.json"
         if dst.parent.exists():

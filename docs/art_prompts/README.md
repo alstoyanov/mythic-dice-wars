@@ -2,7 +2,8 @@
 
 Every picture and sound the game still needs, one file per kind of asset. **Every prompt is complete**: copy the block
 and paste it as it is, with nothing to fill in. For the reasons behind them, see [GAME_DESIGN.md](../GAME_DESIGN.md) §8
-(visuals) and §10 (audio). The map itself is drawn in code (flat colours), so it needs no tiles or props.
+(visuals) and §10 (audio). The map itself is drawn in code (flat colours), so its territories need no tiles; only
+the campaigns' obstacles (mountains, forests) can take painted pieces, as they are never tinted (09).
 
 | File | What | Prompts |
 |---|---|---|
@@ -14,6 +15,8 @@ and paste it as it is, with nothing to fill in. For the reasons behind them, see
 | [06_key_art.md](06_key_art.md) | key art, app icon, logo: pictures done, the logo still to make | 3 |
 | [07_music.md](07_music.md) | menu and war music per pantheon, stings (Suno) | 14 tracks |
 | [08_sound_effects.md](08_sound_effects.md) | sound effects, awakening voices | 21 |
+| [09_obstacles.md](09_obstacles.md) | painted mountains and forests for the campaign maps | 9 |
+| [10_campaigns.md](10_campaigns.md) | a painted map and a story picture per campaign | 16 |
 
 ## Done and in the game
 

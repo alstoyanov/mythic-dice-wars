@@ -29,6 +29,14 @@ var size: int = 0  ## The grid is size x size cells.
 var cell_territory: PackedInt32Array = PackedInt32Array()
 var territories: Array[Territory] = []
 
+## Obstacles (the designed realms of the campaigns, docs/CAMPAIGNS.md §4): cells of land that belong to no
+## territory, so the territories on either side do not touch. Per cell an index into OBSTACLES (0 = none);
+## empty on a random realm.
+const OBSTACLES: Array[String] = ["", "mountains", "river", "swamp", "canyon", "forest", "lava", "dunes"]
+## How a board file writes each obstacle's cells (to_dict): two characters, like a territory's number.
+const OBSTACLE_CODES: Array[String] = ["", "^^", "~~", "%%", "vv", "TT", "**", "::"]
+var cell_obstacle: PackedByteArray = PackedByteArray()
+
 const DIRS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 ## Hex neighbours in the order: lower right, upper right, up, upper left, lower left, down.
 const HEX_DIRS_EVEN: Array[Vector2i] = [Vector2i(1, 0), Vector2i(1, -1), Vector2i(0, -1), Vector2i(-1, -1), Vector2i(-1, 0), Vector2i(0, 1)]
@@ -76,6 +84,13 @@ func territory_at(c: Vector2i) -> int:
 	if not in_bounds(c):
 		return -1
 	return cell_territory[c.y * size + c.x]
+
+
+## The obstacle on a cell ("" for none: a territory, the sea, outside the grid).
+func obstacle_at(c: Vector2i) -> String:
+	if not in_bounds(c) or cell_obstacle.is_empty():
+		return ""
+	return OBSTACLES[cell_obstacle[c.y * size + c.x]]
 
 
 func are_adjacent(a: int, b: int) -> bool:
@@ -132,3 +147,70 @@ func _deepest_cell(t: Territory) -> Vector2i:
 			best_score = score
 			best = c
 	return best
+
+
+# --- Board files ------------------------------------------------------------------------------
+
+## The realm as a board file (campaigns/maps/*.json): {grid, size, territories, elevation (per
+## territory), rows}. Each row has two characters per cell: the territory's number ("07"), ".." for the
+## sea, or an obstacle's code (OBSTACLE_CODES: "^^" mountains, "~~" river, "%%" swamp, "vv" canyon, "TT"
+## forest, "**" lava, "::" dunes). Up to 100 territories.
+func to_dict() -> Dictionary:
+	var rows: Array[String] = []
+	for y in size:
+		var row := ""
+		for x in size:
+			var c := Vector2i(x, y)
+			var t := territory_at(c)
+			if t >= 0:
+				row += "%02d" % t
+			elif obstacle_at(c) != "":
+				row += OBSTACLE_CODES[cell_obstacle[y * size + x]]
+			else:
+				row += ".."
+		rows.append(row)
+	var elevation: Array[int] = []
+	for t in territories:
+		elevation.append(t.elevation)
+	return {"grid": grid, "size": size, "territories": count(), "elevation": elevation, "rows": rows}
+
+
+## A realm from a board file (to_dict); null if the file is broken.
+static func from_dict(d: Dictionary) -> RealmMap:
+	var m := RealmMap.new()
+	m.grid = GRID_HEX if str(d.get("grid", "")) == GRID_HEX else GRID_SQUARE
+	m.size = int(d.get("size", 0))
+	var rows: Array = d.get("rows", [])
+	var elevation: Array = d.get("elevation", [])
+	if m.size <= 0 or rows.size() != m.size:
+		return null
+	m.cell_territory.resize(m.size * m.size)
+	m.cell_territory.fill(-1)
+	m.cell_obstacle.resize(m.size * m.size)
+	m.cell_obstacle.fill(0)
+	for i in elevation.size():
+		var t := Territory.new()
+		t.id = i
+		t.elevation = int(elevation[i])
+		m.territories.append(t)
+	for y in m.size:
+		var row := str(rows[y])
+		if row.length() != 2 * m.size:
+			return null
+		for x in m.size:
+			var code := row.substr(2 * x, 2)
+			if code == "..":
+				continue
+			var k := OBSTACLE_CODES.find(code)
+			if k > 0:
+				m.cell_obstacle[y * m.size + x] = k
+			elif code.is_valid_int() and int(code) < m.territories.size():
+				m.cell_territory[y * m.size + x] = int(code)
+				m.territories[int(code)].cells.append(Vector2i(x, y))
+			else:
+				return null
+	for t in m.territories:
+		if t.cells.is_empty():
+			return null
+	m.finish()
+	return m

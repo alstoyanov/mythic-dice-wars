@@ -24,11 +24,19 @@ const PLAYER_COLORS: Array[Color] = [
 ]
 
 static var _cache: Dictionary = {}
+## The realm whose look the screens show instead of the player's pantheon's (a campaign is fought, and
+## its screens shown, in the enemy's realm); "" for none.
+static var realm_override: String = ""
 
 
 static func current() -> Dictionary:
+	return of(current_id())
+
+
+## The realm whose look is shown now.
+static func current_id() -> String:
 	GameSettings.ensure_loaded()
-	return of(GameSettings.pantheon)
+	return realm_override if realm_override != "" else GameSettings.pantheon
 
 
 ## {name, palette: {...}, ui: {...}, terrain: {...}} for a pantheon.

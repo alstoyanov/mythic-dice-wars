@@ -107,6 +107,7 @@ The core mechanic belongs to a well-loved genre: territory dice battles, with ri
 - Sizes: **Small 18**, **Medium 28**, **Large 40** territories.
 - The island's outline follows the screen. A wide screen gets a wide island (aspect about 1.7) and a phone held upright gets a tall one (about 0.85). The map then fills the screen without scrolling.
 - Generation: a noisy ellipse of land (only its largest connected part is kept), seeds spread by farthest-point sampling, then territories grow from the seeds one cell at a time. Usually the smallest territory grows next, so sizes stay even. Every territory also gets a random **elevation** of 0–2 steps (looks only). Same seed → same map.
+- **Obstacles** (the campaigns' designed boards only, [CAMPAIGNS.md](CAMPAIGNS.md) §4): mountains, forests, rivers, swamps, canyons, lava and dunes are cells of land that belong to no territory, so the lands on either side are not neighbours. The boards are designed so that every territory can still be reached, through passes and fords.
 
 ### 4.2 Setup [POC]
 - 2–8 players. **Turn order is shuffled.**
@@ -474,7 +475,7 @@ Boot → Splash (key art + title, tap to skip)
   → Main Menu
        ├─ New War ─► Pantheon & options ─► Choose your gods ─► War ─► Result ─► (New war | Main menu)
        ├─ Quick War ─────────────────────────────────────────► War   (last choices)
-       ├─ Campaign [LATER] ─► Era map ─► Chapter briefing ─► War ─► Chapter result
+       ├─ Campaigns ─► Campaign (map + briefing) ─► Choose your gods ─► War ─► (Continue | Try again)
        ├─ Settings (sound, volume, battle speed, how long battle results stay, dice counts, full screen)
        ├─ How to play (rules + every god)
        ├─ Credits
@@ -492,6 +493,8 @@ Boot → Splash (key art + title, tap to skip)
 | **Book of the Gods** | To help choose a pantheon (from the main menu, or the book button in New War). A tab per pantheon; the realm's name and a few words about it; its 3 primary and 3 secondary gods as portraits. The chosen god: a large portrait, name in the realm's title font, epithet and role, boon and bane as in a war, then their story and a "did you know?" (scrolls where the screen is short). Browsing a pantheon shows its realm's look; leaving puts the player's own pantheon back. **Play with <god>** takes that pantheon and god into New War. The stories come from Tile Shifter's legends: `python tools/import_lore.py` copies them into `core/god_lore.gd`. | [POC] |
 | **Online account** | Sign in with Google through the browser, or email and password; the server address (for a local server). As in Chasm of Knights, without cloud saves. | [POC] |
 | **Online wars** (lobby) | The pantheon and gods for the next war; quick wars (ranked duel, ranked war of four) with a search screen; the open wars (*3 of 4 players*) and joining by code; *Open a war* (2–6 players, rated / friendly / long-running, realm, board, turn order, awakening, who can join) and its waiting room with the code; wars in progress to return to; Rankings (the website). Then the game screen plays the war (ONLINE.md). | [POC] |
+| **Campaigns** | The eight campaigns as cards (the two pantheons' dice, the title, the progress or a lock). [CAMPAIGNS.md](CAMPAIGNS.md) §6. | [POC] |
+| **Campaign** | In the enemy realm's look: the campaign's map with its six battles, the chosen battle's briefing (board, rivals, obstacles, story), See the board, the difficulty, Start. Story pages over it: the opening, a battle won, the ending. | [POC] |
 | **War** | §9.3 | [POC] |
 | **Result** | Banner + confetti/ash over the map; New war / Main menu. [MVP] adds stats: rounds, conquests, biggest roll, luck meter (rolled vs expected), a "war chronicle" timeline. | [POC] basic |
 | **Pause [MVP]** | Resume, Rules, Settings, Concede, Save & quit. | — |
@@ -557,7 +560,8 @@ All strings go through `tr()` (as in Chasm of Knights). Planned first languages:
 | **Quick War** | One tap: last choices, new map. | [POC] |
 | **Hotseat** | 2–8 humans (and computers) on one device. A "pass the device" screen hides nothing (no fog), but it marks whose turn it is. | [MVP] |
 | **Daily Omen** | A seeded map + fixed gods per day, with a score (rounds to victory, territories lost). Shareable result line. | [MVP] |
-| **Campaign: Eras of Myth** | Per pantheon, 6–8 chapters following its myths (*Titanomachy*, *Ragnarök*, *the Contendings of Horus and Set*, *the Hero Twins in Xibalba*…). Scripted maps, special rules, boss gods with unique powers. Winning unlocks gods, dice skins and realm themes. | [LATER] |
+| **Campaigns** | Eight campaigns in a chain, Greek against Norse to Yoruba against Polynesian, each of six battles on designed boards with obstacles and choke points, each fought in the enemy's realm; winning one opens the next, played as the pantheon just defeated. Story texts, a campaign map, difficulty. See [CAMPAIGNS.md](CAMPAIGNS.md). | [POC] |
+| **Campaign: Eras of Myth** | Per pantheon, 6–8 chapters following its myths (*Titanomachy*, *Ragnarök*, *the Contendings of Horus and Set*, *the Hero Twins in Xibalba*…). Special rules, boss gods with unique powers. Winning unlocks gods, dice skins and realm themes. | [LATER] |
 | **Online** | Via the **Mytholore Game Server** (as Chasm of Knights): wars of **2 to 6 players**: a ranked duel and a ranked war of four (matchmaking), and rooms anyone, friends or only those with the code can join (rated, friendly, or long-running at a day per turn). Every player brings their own pantheon and gods. The server runs the rules (a Go port of MatchState), keeps a rating (Glicko-2) and **ranking points per finishing place** (3 for every player below you, +3 for the winner), and stores every war in one byte per action for **replays** on the website (any speed, paused, action by action or turn by turn, with what changed in each turn); an admin switch keeps only results. No cloud saves. See [ONLINE.md](ONLINE.md). | [POC] |
 
 **Progression [LATER]:** a *Pantheon Codex* (each god's lore page unlocks on first win with them), mastery badges per god (win with it, win without losing a territory, win in ≤ 10 rounds), and cosmetic dice skins usable with any pantheon. No power progression: gods are unlocked, never upgraded.
@@ -626,7 +630,8 @@ Fixed dice cannot work for every player count: two players need many, eight need
 ```
 core/          pure rules, no nodes, deterministic with a seed
   realm_map.gd       RealmMap: cells, territories, neighbours, centres
-  map_generator.gd   MapGenerator: island + territories from a seed
+  map_generator.gd   MapGenerator: island + territories from a seed; designed boards with obstacles (campaigns)
+  campaign_catalog.gd, campaign_story.gd   CampaignCatalog / CampaignStory: the campaigns, their boards' recipes, texts
   match_state.gd     MatchState: owners, dice, players, gods' effects, attack / miracle / end_turn
   god_catalog.gd     GodCatalog: pantheons and gods as data
   dice_odds.gd       DiceOdds: exact win chances (sum distributions, rerolls, min faces)
@@ -634,12 +639,16 @@ ai/
   ai_player.gd       AiPlayer: attack and miracle choice per level
 session/
   game_settings.gd   GameSettings: preferences + last war choices (user://settings.cfg)
+  campaign_progress.gd   CampaignProgress: battles won, difficulty, the campaign gods (user://campaigns.cfg)
 presentation/
   ui.gd, ui_theme.gd, icon_button.gd, menu_backdrop.gd, game_layout.gd, end_overlay.gd, app_window.gd
                      shared with Chasm of Knights (lightly adapted)
   looks.gd           Looks: realm themes (look.json) + terrain palettes + player colours
   sound.gd           Sound autoload
   map/realm_view.gd  RealmView: the isometric map (draw, pick, zoom, pan, effects)
+  map/obstacle_art.gd ObstacleArt: how each realm draws its obstacles
+  campaigns.gd, campaign_screen.gd, campaign_map.gd, campaign_pages.gd   the campaign screens
+campaigns/maps/  the baked campaign boards (tools/bake_campaign_maps.gd)
   map/dice_art.gd    DiceArt: isometric dice cubes from face pictures
   battle_panel.gd, player_panel.gd, game_screen.gd and the menu screens (*.gd + *.tscn)
 assets/          generated by tools/prepare_assets.py from the shared asset folders
@@ -672,7 +681,8 @@ A release APK for a store needs a release keystore (Project > Export > Android >
 
 ### 13.5 Testing
 - `tests/sim_test.gd`: invariants and balance (headless, CI-friendly; ~80 s for 600 wars). A quarter of the wars are played under fog of war, and the **fog blindness check** (§4.8) runs first. It ends with the **turn-order check**: 100 wars each of 2 and 4 Warlords with the head start, wins printed by place in the turn order, and a failure if the first of two players wins outside 35–65% (`--seats=N` changes the count, `--seats=0` skips it).
-- `tests/screenshots.tscn`: opens every screen, plays a human attack, and saves PNGs at any size (`--size=540x960`, `--pantheon=norse`, `--grid=hex`, `--fog=on`). It is a smoke test for script errors, and it gives screenshots for the store page.
+- `tests/screenshots.tscn`: opens every screen, plays a human attack, and saves PNGs at any size (`--size=540x960`, `--pantheon=norse`, `--grid=hex`, `--fog=on`, `--campaign=two_lands:3` for a campaign battle). It is a smoke test for script errors, and it gives screenshots for the store page.
+- Campaigns: `sim_test.gd` checks every baked board and plays a war on each; `tests/campaign_maps.tscn` draws every board to a picture ([CAMPAIGNS.md](CAMPAIGNS.md) §10).
 - [MVP] unit tests for `DiceOdds` (against brute force) and `MapGenerator` (connectivity, sizes, determinism).
 
 ---
@@ -689,7 +699,7 @@ A release APK for a store needs a release keystore (Project > Export > Android >
 - Responsive: landscape and portrait (checked at 1280 × 800 and 540 × 960).
 
 ### 14.2 What is not (yet)
-Hotseat, saves, a pause menu, music, localisation, colour-blind emblems, campaign, exports. The player list is hidden on a phone held upright.
+Hotseat, saves, a pause menu, music, localisation, colour-blind emblems, exports. The player list is hidden on a phone held upright.
 
 ### 14.3 Running it
 ```sh
@@ -709,7 +719,7 @@ godot --path . res://tests/screenshots.tscn -- --out=<folder> [--size=540x960] [
 | **M1 — Vertical slice** | Music and SFX for 2 realms, a logo, pause / save / resume, hotseat, seat setup, mobile player strip, colour-blind emblems. | 4–6 weeks |
 | **M2 — Content complete (launch set)** | 9 pantheons × 12 gods, balance at 2,000-war sims + playtests, Daily Omen, localisation (EN + 3), exports (Win, Web, Android). | 8–10 weeks |
 | **M3 — Launch** | Store pages, trailer (from the screenshot test), analytics (opt-in), crash reporting. | 2 weeks |
-| **M4 — Campaign** | Eras of Myth for Greek and Norse, boss gods, unlocks. | 6–8 weeks |
+| **M4 — Campaign** | Done as a POC ([CAMPAIGNS.md](CAMPAIGNS.md)): eight campaigns of six battles on designed boards with obstacles, story, progress. The painted obstacle pieces and campaign art are in. Left: special rules and boss gods, rewards, obstacles on random boards. | 3 weeks |
 | **M5 — Online** | Done as a POC (ONLINE.md): ranked duel and war of four, rooms of 2–6, ranking points, replays. Left: fog of war online (per-player events), spectators, seasons, push notifications for long-running wars. | 3 weeks |
 | **M6+** | New pantheons from the existing dice skins (Aztec, Celtic, Japanese, Slavic…), crossover wars, relics and shrines. | ongoing |
 

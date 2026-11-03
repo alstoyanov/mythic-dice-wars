@@ -13,11 +13,17 @@ extends Control
 ## Fog of war (MatchState.fog): a territory the viewer cannot see is drawn as grey mist,
 ## without its owner's colour, dice, pennant or effects (is_seen).
 ##
+## Obstacles (a campaign's designed realm, RealmMap.cell_obstacle): drawn by ObstacleArt in the realm's
+## style, never tinted. The low ones (water, swamp, lava, sand, canyons) lie at or below the land and
+## are drawn under it; the raised ones (mountains, forest) stand as high as the highest land and are
+## drawn over it. Every cliff reaches only down to the ground in front of it (not to the island's
+## base), so the layers meet without covering each other.
+##
 ## Input: click / tap a territory (territory_clicked); mouse wheel, pinch or trackpad to zoom; drag to
 ## pan; right click to cancel. When zoomed out (or for a huge stack) a stack shrinks to one die and a
 ## number; hovering or selecting a territory shows its full tower again.
 ##
-## Drawing is in three layers, so a phone does not redraw the whole island every frame: the land (one
+## Drawing is in three layers (five with obstacles: under and over the land), so a phone does not redraw the whole island every frame: the land (one
 ## mesh, built once per war: the territories take their colour from a palette of one pixel each, so a
 ## conquest changes a pixel, not the mesh; zooming only moves it; the selection, the targets and the
 ## hover are a small mesh of their own over it), the pieces on it (the arrow, and the pennants, dice and numbers as one mesh drawn from DiceArt.atlas), and
@@ -42,6 +48,7 @@ const MIST := Color(0.6, 0.63, 0.69)  ## the ground of a territory hidden by the
 var state: MatchState
 var realm: RealmMap
 var terrain: Dictionary = Looks.TERRAIN["greek"]
+var realm_id: String = "greek"  ## whose land: the style of the obstacles (ObstacleArt.STYLES)
 
 ## What is shown (copied from the state by refresh()).
 var owners: PackedInt32Array = PackedInt32Array()
@@ -77,7 +84,13 @@ var _pressing: bool = false
 var _dragging: bool = false
 var _touches: Dictionary = {}  ## touch index -> position
 var _pinch_dist: float = 0.0
+var _under: _Layer  ## the island's shadow and the low obstacles
 var _land: _Layer
+var _over: _Layer  ## the raised obstacles
+var _under_mesh: ArrayMesh
+var _over_mesh: ArrayMesh
+var _sprites_mesh: ArrayMesh  ## painted obstacle pieces, where they exist (drawn with _sprites)
+var _sprites: Texture2D
 var _pieces: _Layer
 var _fx: _Layer
 var _fx_shown := false  ## the effects layer has something drawn (it must be cleared once they end)
@@ -109,18 +122,24 @@ func _init() -> void:
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_under = _Layer.new(func(ci: CanvasItem) -> void: _paint_mesh(ci, _under_mesh, null))
 	_land = _Layer.new(_paint_land)
 	_land.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST  # the palette: one exact colour per territory
+	_over = _Layer.new(func(ci: CanvasItem) -> void:
+		_paint_mesh(ci, _over_mesh, null)
+		_paint_mesh(ci, _sprites_mesh, _sprites))
 	_pieces = _Layer.new(_paint_pieces)
 	_fx = _Layer.new(_paint_fx)
-	for layer in [_land, _pieces, _fx]:
+	for layer in [_under, _land, _over, _pieces, _fx]:
 		add_child(layer)
 
 
-func setup(match_state: MatchState, realm_terrain: Dictionary) -> void:
+## `realm_look`: the realm whose land this is (the obstacles' style; its colours are `realm_terrain`).
+func setup(match_state: MatchState, realm_terrain: Dictionary, realm_look: String = "greek") -> void:
 	state = match_state
 	realm = match_state.map
 	terrain = realm_terrain
+	realm_id = realm_look
 	_order.clear()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
@@ -142,6 +161,8 @@ func setup(match_state: MatchState, realm_terrain: Dictionary) -> void:
 		var edges: Array = []
 		for i in _shape.size():
 			var other := realm.territory_at(around[_edge_dir[i]])
+			if other < 0 and realm.obstacle_at(around[_edge_dir[i]]) != "":
+				other = -2  # an obstacle
 			if other != t:
 				edges.append([i, other])
 		_cell_edges.append([t, edges])
@@ -155,6 +176,7 @@ func setup(match_state: MatchState, realm_terrain: Dictionary) -> void:
 		lo = Vector2(minf(lo.x, p.x - half.x), minf(lo.y, p.y - half.y - LIFT * 2.0 - DIE * 3.0))
 		hi = Vector2(maxf(hi.x, p.x + half.x), maxf(hi.y, p.y + half.y + BASE + 6.0))
 	_bounds = Rect2(lo, hi - lo)
+	_build_obstacles()
 	refresh()
 	resized.connect(_update_transform)
 	_update_transform()
@@ -199,12 +221,12 @@ func _build_shape() -> void:
 			Vector2(-HEX_R, 0.0), Vector2(-HEX_R / 2.0, -h), Vector2(HEX_R / 2.0, -h)])
 		# edges: lower right, down, lower left, upper left, up, upper right (see RealmMap.HEX_DIRS_*)
 		_edge_dir = [0, 5, 4, 3, 2, 1]
-		_front = [[2, 3, 0.88], [1, 2, 0.74], [0, 1, 0.6]]
+		_front = [[2, 3, 0.88, 2], [1, 2, 0.74, 1], [0, 1, 0.6, 0]]  # (and the edge's index)
 	else:
 		_shape = PackedVector2Array([Vector2(0.0, -TH2), Vector2(TW2, 0.0), Vector2(0.0, TH2), Vector2(-TW2, 0.0)])
 		# edges: N-E borders (0,-1), E-S (1,0), S-W (0,1), W-N (-1,0) (see RealmMap.DIRS)
 		_edge_dir = [3, 0, 2, 1]
-		_front = [[3, 2, 0.88], [2, 1, 0.68]]
+		_front = [[3, 2, 0.88, 2], [2, 1, 0.68, 1]]
 
 
 func _lift(t: int) -> float:
@@ -232,6 +254,8 @@ func _update_transform() -> void:
 	var origin := size / 2.0 - _bounds.get_center() * s + _pan
 	_xf = Transform2D(0.0, Vector2(s, s), 0.0, origin)
 	_land.queue_redraw()  # the same land mesh, moved
+	_under.queue_redraw()
+	_over.queue_redraw()
 	_pieces.queue_redraw()
 
 
@@ -451,12 +475,6 @@ func _palette_uv(t: int) -> Vector2:
 func _build_land() -> ArrayMesh:
 	var mb := MeshBuilder.new()
 	mb.uv = _palette_uv(realm.count())
-	var shadow := Color(0, 0, 0, 0.28)
-	var shadow_shape := PackedVector2Array()
-	for v in _shape:
-		shadow_shape.append(v * 1.08 + Vector2(4.0, BASE + 10.0))
-	for c in _order:  # the island's shadow on the sea below
-		mb.polygon(_offset(shadow_shape, _cell_center(c)), shadow)
 	var white := _palette_uv(realm.count())
 	for i in _order.size():
 		var c := _order[i]
@@ -468,7 +486,9 @@ func _build_land() -> ArrayMesh:
 		for edge in _cell_edges[i][1]:
 			var a: Vector2 = top_pts[edge[0]]
 			var b: Vector2 = top_pts[(edge[0] + 1) % top_pts.size()]
-			if edge[1] < 0:
+			if edge[1] == -2:  # along an obstacle: its edge, faintly
+				mb.line(a, b, Color(0.08, 0.06, 0.05, 0.35), 1.0)
+			elif edge[1] < 0:
 				mb.line(a, b, Color(1, 1, 1, 0.35), 1.0)
 			else:
 				mb.line(a, b, Color(0.08, 0.06, 0.05, 0.75), 1.3)
@@ -476,19 +496,12 @@ func _build_land() -> ArrayMesh:
 
 
 ## One cell: its cliffs facing the camera and its top. `top_uv`: the top's colour from the palette
-## (the land mesh); else `top` is the colour itself.
-func _add_cell(mb: MeshBuilder, c: Vector2i, t: int, lift: float, top: Color, top_uv := Vector2(-1.0, -1.0)) -> void:
-	var cliff: Color = terrain["cliff"]
-	var dark := cliff.darkened(0.45)
+## (the land mesh); else `top` is the colour itself. The cliffs reach down to the ground in front of
+## them (`full`: to the island's base, for the raised selection drawn over everything).
+func _add_cell(mb: MeshBuilder, c: Vector2i, t: int, lift: float, top: Color, top_uv := Vector2(-1.0, -1.0),
+		full := false) -> void:
 	var top_pts := _offset(_shape, _cell_center(c) - Vector2(0.0, lift))
-	var depth := Vector2(0.0, lift + BASE)
-	for face in _front:
-		var a: Vector2 = top_pts[face[0]]
-		var b: Vector2 = top_pts[face[1]]
-		var k: float = face[2]
-		var upper := cliff.darkened(1.0 - k)
-		var lower := dark.darkened((1.0 - k) * 0.6)
-		mb.quad(a, b, b + depth, a + depth, upper, upper, lower, lower)
+	_add_cliffs(mb, c, top_pts, lift, terrain["cliff"], full)
 	var j: float = _jitter[c]
 	if top_uv.x >= 0.0:
 		mb.uv = top_uv
@@ -496,6 +509,159 @@ func _add_cell(mb: MeshBuilder, c: Vector2i, t: int, lift: float, top: Color, to
 		mb.polygon(top_pts, Color(k, k, k, 1.0))
 	else:
 		mb.polygon(top_pts, Color(top.r + j, top.g + j, top.b + j, 1.0))
+
+
+## A cell's cliffs (the edges facing the camera), shaded by direction and darker downwards, from its top
+## at `lift` down to the ground across each edge (`full`: to the island's base).
+func _add_cliffs(mb: MeshBuilder, c: Vector2i, top_pts: PackedVector2Array, lift: float, cliff: Color, full: bool) -> void:
+	var dark := cliff.darkened(0.45)
+	var around := realm.cell_neighbors(c)
+	for face in _front:
+		var drop := lift + BASE
+		if not full:
+			drop = lift - maxf(_ground_height(around[_edge_dir[face[3]]]), -BASE)
+			if drop <= 0.01:
+				continue
+		var a: Vector2 = top_pts[face[0]]
+		var b: Vector2 = top_pts[face[1]]
+		var k: float = face[2]
+		var upper := cliff.darkened(1.0 - k)
+		var lower := upper.lerp(dark.darkened((1.0 - k) * 0.6), drop / (lift + BASE))
+		var depth := Vector2(0.0, drop)
+		mb.quad(a, b, b + depth, a + depth, upper, upper, lower, lower)
+
+
+## The height of a cell's ground (world units above the lowest land; the sea: below the island's base).
+func _ground_height(c: Vector2i) -> float:
+	var t := realm.territory_at(c)
+	if t >= 0:
+		return _ground_lift(t)
+	var kind := realm.obstacle_at(c)
+	return ObstacleArt.HEIGHT[kind] if kind != "" else -INF
+
+
+## The island's shadow and the low obstacles (under the land), the raised ones (over it), built once.
+func _build_obstacles() -> void:
+	var under := MeshBuilder.new()
+	var shadow := Color(0, 0, 0, 0.28)
+	var shadow_shape := PackedVector2Array()
+	for v in _shape:
+		shadow_shape.append(v * 1.08 + Vector2(4.0, BASE + 10.0))
+	var low: Array[Vector2i] = []
+	var high: Array[Vector2i] = []
+	for y in realm.size:
+		for x in realm.size:
+			var c := Vector2i(x, y)
+			var kind := realm.obstacle_at(c)
+			if realm.territory_at(c) >= 0 or kind != "":
+				under.polygon(_offset(shadow_shape, _cell_center(c)), shadow)  # on the sea below
+			if kind != "":
+				(high if ObstacleArt.is_raised(kind) else low).append(c)
+	var by_depth := func(a: Vector2i, b: Vector2i) -> bool:
+		var pa := _cell_center(a)
+		var pb := _cell_center(b)
+		return pa.y < pb.y or (pa.y == pb.y and pa.x < pb.x)
+	low.sort_custom(by_depth)
+	high.sort_custom(by_depth)
+	for c in low:
+		_add_obstacle(under, c, false)
+	_under_mesh = under.build()
+	var over := MeshBuilder.new()
+	var pieces := _obstacle_pieces(high)
+	for c in high:
+		_add_obstacle(over, c, not pieces.has(c))
+	_over_mesh = over.build()
+	_sprites_mesh = pieces.get("mesh")
+
+
+## One obstacle cell: its cliffs, its top and (`props`) what stands on it, drawn.
+func _add_obstacle(mb: MeshBuilder, c: Vector2i, props: bool) -> void:
+	var kind := realm.obstacle_at(c)
+	var st := ObstacleArt.style(realm_id, kind)
+	var h: float = ObstacleArt.HEIGHT[kind]
+	var centre := _cell_center(c) - Vector2(0.0, h)
+	var top_pts := _offset(_shape, centre)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = c.x * 7919 + c.y * 104729 + 13  # the same look every time
+	_add_cliffs(mb, c, top_pts, h, ObstacleArt.cliff_color(kind, st, terrain), false)
+	if kind == "river":  # where it leaves the island: a waterfall
+		var around := realm.cell_neighbors(c)
+		for face in _front:
+			if _ground_height(around[_edge_dir[face[3]]]) < -BASE:
+				var a: Vector2 = top_pts[face[0]]
+				var b: Vector2 = top_pts[face[1]]
+				for i in 3:
+					var x := a.lerp(b, (i + 0.5) / 3.0 + rng.randf_range(-0.08, 0.08))
+					mb.line(x, x + Vector2(0.0, h + BASE - 1.0), Color(1, 1, 1, 0.55), 1.0)
+	ObstacleArt.add_top(mb, kind, st, top_pts, centre, terrain, rng)
+	if props and ObstacleArt.is_raised(kind):
+		ObstacleArt.add_props(mb, kind, st, top_pts, centre, terrain, rng)
+
+
+## The painted pieces on the raised obstacle cells whose style has pictures (assets/obstacles/<style>/
+## 1.png ...): {cell: true, ..., "mesh": one mesh drawn with _sprites, an atlas of every picture used}.
+func _obstacle_pieces(cells: Array[Vector2i]) -> Dictionary:
+	var out := {}
+	var styles := {}
+	for c in cells:
+		styles[ObstacleArt.style(realm_id, realm.obstacle_at(c))] = true
+	var images: Array[Image] = []
+	var variants := {}  # style -> [indexes into images]
+	for st: String in styles:
+		for i in range(1, 9):
+			var path := "res://assets/obstacles/%s/%d.png" % [st, i]
+			if not ResourceLoader.exists(path):
+				break
+			var img: Image = (load(path) as Texture2D).get_image()
+			img.decompress()
+			img.convert(Image.FORMAT_RGBA8)
+			variants[st] = variants.get(st, []) + [images.size()]
+			images.append(img)
+	if images.is_empty():
+		return out
+	var w := 0
+	var h := 0
+	for img in images:
+		w += img.get_width() + 2
+		h = maxi(h, img.get_height())
+	var atlas := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var rects: Array[Rect2] = []
+	var x := 0
+	for img in images:
+		atlas.blit_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), Vector2i(x, 0))
+		rects.append(Rect2(float(x) / w, 0.0, float(img.get_width()) / w, float(img.get_height()) / h))
+		x += img.get_width() + 2
+	atlas.generate_mipmaps()
+	_sprites = ImageTexture.create_from_image(atlas)
+	var mb := MeshBuilder.new()
+	var foot_w := 0.0
+	for v in _shape:
+		foot_w = maxf(foot_w, absf(v.x))
+	for c in cells:
+		var kind := realm.obstacle_at(c)
+		var st := ObstacleArt.style(realm_id, kind)
+		if not variants.has(st):
+			continue
+		out[c] = true
+		var pick: int = variants[st][(c.x * 31 + c.y * 17) % variants[st].size()]
+		var img := images[pick]
+		var width := foot_w * 2.0 * (1.15 if kind == "mountains" else 1.0)
+		var height := width * img.get_height() / img.get_width()
+		var foot := _cell_center(c) - Vector2(0.0, ObstacleArt.HEIGHT[kind]) + Vector2(0.0, foot_w * 0.22)
+		var r := rects[pick]
+		mb.textured_quad(PackedVector2Array([foot + Vector2(-width / 2.0, -height), foot + Vector2(width / 2.0, -height),
+			foot + Vector2(width / 2.0, 0.0), foot + Vector2(-width / 2.0, 0.0)]),
+			PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]), Color.WHITE)
+	out["mesh"] = mb.build()
+	return out
+
+
+func _paint_mesh(ci: CanvasItem, mesh: ArrayMesh, texture: Texture2D) -> void:
+	if mesh == null:
+		return
+	ci.draw_set_transform_matrix(_xf)
+	ci.draw_mesh(mesh, texture)
+	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 ## Over the land: the targets and the hovered territory tinted, and the selected territory raised, lit
@@ -519,7 +685,7 @@ func _build_marks() -> ArrayMesh:
 		var over := _overlay(t)
 		var lift := _lift(t)
 		if t == selected:
-			_add_cell(mb, c, t, lift, _owner_color(t))
+			_add_cell(mb, c, t, lift, _owner_color(t), Vector2(-1.0, -1.0), true)
 		var top_pts := _offset(_shape, _cell_center(c) - Vector2(0.0, lift))
 		if over.a > 0.0:
 			mb.polygon(top_pts, over)

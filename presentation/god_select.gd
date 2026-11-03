@@ -4,6 +4,8 @@ extends Control
 ## the powers; on a phone (no room for six cards) a row of portraits per role, with the chosen god's
 ## powers under it: the rows one above the other when it is held upright, side by side when sideways.
 ## Everything fits on the screen.
+## Before a campaign battle (CampaignProgress.campaign set) the gods are the campaign's pantheon's, and the
+## choice is kept for the campaigns (CampaignProgress.gods), not for New War.
 
 const CARD_WIDTH := 210.0
 const CARD_WIDTH_MAX := 300.0  ## wider where there is room: the text takes fewer lines, the cards less height
@@ -49,13 +51,14 @@ func _build() -> void:
 		_row(rows, secondary, GodCatalog.SECONDARY, tile_w)
 	var note := Label.new()
 	note.text = ("The secondary god wakes after %d conquests." % MatchState.AWAKEN_CONQUESTS) \
-		if GameSettings.awakening == "milestone" else "Both gods are awake from the start."
+		if GameSettings.awakening == "milestone" or _in_campaign() else "Both gods are awake from the start."
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.modulate = Color(1, 1, 1, 0.7)
 	_col.add_child(note)
 	Ui.wrap_to_screen(note)
-	Ui.start_back_row(_col, _on_start,
-		func() -> void: get_tree().change_scene_to_file("res://presentation/new_war.tscn"))
+	Ui.start_back_row(_col, _on_start, func() -> void:
+		CampaignProgress.save()
+		get_tree().change_scene_to_file("res://presentation/campaign_screen.tscn" if _in_campaign() else "res://presentation/new_war.tscn"))
 
 
 ## A phone's row: the heading, the gods of `role` as portraits, and the chosen one's powers.
@@ -86,9 +89,9 @@ func _row(parent: Control, heading_text: String, role: String, tile_w: float) ->
 		boon.text = "%s: %s" % [g["boon_name"], g["boon_text"]]
 		bane.visible = g.has("bane_name")
 		bane.text = "%s: %s" % [g.get("bane_name", ""), g.get("bane_text", "")]
-	var chosen: String = GameSettings.primary if role == GodCatalog.PRIMARY else GameSettings.secondary
+	var chosen := _chosen(role)
 	var group := ButtonGroup.new()
-	for g in GodCatalog.gods_of(GameSettings.pantheon, role):
+	for g in GodCatalog.gods_of(_pantheon(), role):
 		var b := _tile(g, group, role, tile_w)
 		tiles.add_child(b)
 		b.toggled.connect(func(on: bool) -> void:
@@ -97,7 +100,7 @@ func _row(parent: Control, heading_text: String, role: String, tile_w: float) ->
 		if g["id"] == chosen:
 			show.call(g)
 	if boon.text == "":
-		show.call(GodCatalog.gods_of(GameSettings.pantheon, role)[0])
+		show.call(GodCatalog.gods_of(_pantheon(), role)[0])
 
 
 ## A god on a phone: the portrait and the name.
@@ -107,7 +110,7 @@ func _tile(g: Dictionary, group: ButtonGroup, role: String, w: float) -> Button:
 	b.button_group = group
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(w, w * 1.12)
-	b.button_pressed = g["id"] == (GameSettings.primary if role == GodCatalog.PRIMARY else GameSettings.secondary)
+	b.button_pressed = g["id"] == _chosen(role)
 	b.tooltip_text = "%s, %s" % [g["name"], g["title"]]
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -138,10 +141,7 @@ func _tile(g: Dictionary, group: ButtonGroup, role: String, w: float) -> Button:
 	b.toggled.connect(func(on: bool) -> void:
 		if not on:
 			return
-		if role == GodCatalog.PRIMARY:
-			GameSettings.primary = g["id"]
-		else:
-			GameSettings.secondary = g["id"])
+		_choose(role, g["id"]))
 	return b
 
 
@@ -157,7 +157,7 @@ func _section(col: Control, heading_text: String, role: String) -> void:
 	flow.add_theme_constant_override("v_separation", 10)
 	col.add_child(flow)
 	var group := ButtonGroup.new()
-	for g in GodCatalog.gods_of(GameSettings.pantheon, role):
+	for g in GodCatalog.gods_of(_pantheon(), role):
 		flow.add_child(_card(g, group, role))
 	Ui.on_resize(flow, func() -> void:
 		var room := Ui.panel_content_width()
@@ -173,7 +173,7 @@ func _card(g: Dictionary, group: ButtonGroup, role: String) -> Button:
 	b.button_group = group
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(CARD_WIDTH, 0)
-	b.button_pressed = g["id"] == (GameSettings.primary if role == GodCatalog.PRIMARY else GameSettings.secondary)
+	b.button_pressed = g["id"] == _chosen(role)
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -213,10 +213,7 @@ func _card(g: Dictionary, group: ButtonGroup, role: String) -> Button:
 	b.toggled.connect(func(on: bool) -> void:
 		if not on:
 			return
-		if role == GodCatalog.PRIMARY:
-			GameSettings.primary = g["id"]
-		else:
-			GameSettings.secondary = g["id"])
+		_choose(role, g["id"]))
 	return b
 
 
@@ -231,6 +228,33 @@ func _text(t: String, font_size: int, color: Color = Color.WHITE) -> Label:
 	return l
 
 
+func _in_campaign() -> bool:
+	return CampaignProgress.campaign != ""
+
+
+## The pantheon whose gods are chosen: the player's in New War, the campaign's before a campaign battle.
+func _pantheon() -> String:
+	if _in_campaign():
+		return CampaignCatalog.campaign(CampaignProgress.campaign)["player"]
+	return GameSettings.pantheon
+
+
+func _chosen(role: String) -> String:
+	if _in_campaign():
+		return CampaignProgress.gods_for(_pantheon())[0 if role == GodCatalog.PRIMARY else 1]
+	return GameSettings.primary if role == GodCatalog.PRIMARY else GameSettings.secondary
+
+
+func _choose(role: String, god_id: String) -> void:
+	if _in_campaign():
+		CampaignProgress.set_god(_pantheon(), role, god_id)
+	elif role == GodCatalog.PRIMARY:
+		GameSettings.primary = god_id
+	else:
+		GameSettings.secondary = god_id
+
+
 func _on_start() -> void:
+	CampaignProgress.save()
 	GameSettings.save()
 	get_tree().change_scene_to_file("res://presentation/game_screen.tscn")

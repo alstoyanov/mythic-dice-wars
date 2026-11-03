@@ -63,8 +63,10 @@ var fog: bool = false
 ## `player_defs`: [{name, pantheon, primary, secondary, is_ai, ai_level}], in seat order. The turn
 ## order is shuffled, the territories dealt evenly and every player gets the same number of dice.
 ## With `head_start`, the players after the first then get their head start (HEAD_START_SHARE).
+## `deal`: the seat that gets each territory (a campaign's regions, CampaignCatalog.regions_deal); empty:
+## dealt at random.
 static func create(realm: RealmMap, player_defs: Array, rng: RandomNumberGenerator, awaken: String = "milestone",
-		head_start: bool = true) -> MatchState:
+		head_start: bool = true, deal_by_seat: PackedInt32Array = PackedInt32Array()) -> MatchState:
 	var s := MatchState.new()
 	s.map = realm
 	s.awakening = awaken
@@ -88,10 +90,17 @@ static func create(realm: RealmMap, player_defs: Array, rng: RandomNumberGenerat
 	s.owners.resize(n)
 	s.dice.resize(n)
 	s.dice.fill(1)
-	var deal: Array = range(n)
-	_shuffle(deal, rng)
-	for i in deal.size():
-		s.owners[deal[i]] = i % s.players.size()
+	if deal_by_seat.size() == n:
+		var index_of := {}
+		for p in s.players:
+			index_of[p.color_index] = p.index
+		for t in n:
+			s.owners[t] = index_of[deal_by_seat[t]]
+	else:
+		var deal: Array = range(n)
+		_shuffle(deal, rng)
+		for i in deal.size():
+			s.owners[deal[i]] = i % s.players.size()
 	var most := int(ceil(float(n) / s.players.size()))
 	var total := most * START_DICE_PER_TERRITORY
 	for p in s.players:

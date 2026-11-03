@@ -2,9 +2,11 @@ extends Node
 ## Opens every screen and saves a picture of each (needs a window, not --headless):
 ##   godot --path . res://tests/screenshots.tscn -- --out=<folder> [--size=1280x800] [--pantheon=norse] [--grid=hex] [--fog=on|off]
 ##     [--screens=new_war,god_book] (only these; a list without game_screen skips the war's pictures) [--players=8]
+##     [--campaign=long_winter[:<battle 1-6>]] (the campaign screen shows it, the war is its battle)
 ## Also a smoke test: a script error on any screen shows in the output.
 
-const SCREENS := ["splash", "main_menu", "new_war", "god_select", "god_book", "account", "settings", "help", "game_screen"]
+const SCREENS := ["splash", "main_menu", "new_war", "god_select", "god_book", "account", "settings", "help", "campaigns",
+	"campaign_screen", "game_screen"]
 
 
 var root: Window
@@ -53,12 +55,26 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--screens="):
 			screens = Array(arg.get_slice("=", 1).split(","))
+	var campaign := ""
+	var battle := 0
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--campaign="):
+			var parts := arg.get_slice("=", 1).split(":")
+			campaign = parts[0]
+			battle = int(parts[1]) - 1 if parts.size() > 1 else 0
 	for screen in screens:
+		if screen == "campaign_screen" or (screen == "game_screen" and campaign != ""):
+			CampaignProgress.campaign = campaign if campaign != "" else "long_winter"
+			CampaignProgress.battle = battle
 		get_tree().change_scene_to_file("res://presentation/%s.tscn" % screen)
 		for i in 40:
 			await get_tree().process_frame
 		await get_tree().create_timer(0.6).timeout
 		_save(out, screen + suffix)
+		if screen == "campaign_screen":  # a story page: the campaign's ending, with its picture
+			get_tree().current_scene._show_ending()
+			await get_tree().create_timer(0.6).timeout
+			_save(out, "campaign_story" + suffix)
 		if screen == "god_book":  # its other pages: a realm's gods, and the god with the longest story
 			var book: GodBook = get_tree().current_scene
 			book._show("gods")

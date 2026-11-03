@@ -2,6 +2,8 @@ extends Control
 
 
 func _ready() -> void:
+	Looks.realm_override = ""  # back from a campaign: the player's own realm again
+	CampaignProgress.campaign = ""
 	Ui.setup_screen(self)
 	var col := Ui.centered_column(self, 14)
 	Ui.title(col, "Mythic Dice Wars")
@@ -11,6 +13,8 @@ func _ready() -> void:
 	realm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	realm.modulate = Color(1, 1, 1, 0.75)
 	col.add_child(realm)
+	var campaigns := Ui.button(col, "Campaigns", func() -> void: get_tree().change_scene_to_file("res://presentation/campaigns.tscn"))
+	campaigns.tooltip_text = "Eight campaigns in a chain, from Greece to the Great Ocean, on designed boards."
 	Ui.button(col, "New War", func() -> void: get_tree().change_scene_to_file("res://presentation/new_war.tscn"))
 	var quick := Ui.button(col, "Quick War", func() -> void:
 		GameSettings.online_match_id = ""

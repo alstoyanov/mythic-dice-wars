@@ -7,6 +7,9 @@ extends Control
 ## OnlineWar mirrors its state into `state`, the player's clicks become actions sent to it, and every
 ## action it announces (the player's own and the other players') is shown here one after another,
 ## with the same animations as a local war.
+##
+## A campaign battle (CampaignProgress.campaign set by the campaign screen): its designed board, rivals,
+## starting lands and fog (CampaignCatalog.create_match); the result leads back to the campaign.
 
 var state: MatchState
 var human: int = -1  ## the human's player index in turn order (online: their seat)
@@ -35,6 +38,8 @@ var _clock_wait := 0.0
 
 
 func _ready() -> void:
+	if GameSettings.online_match_id == "" and CampaignProgress.campaign != "":
+		Looks.realm_override = CampaignCatalog.campaign(CampaignProgress.campaign)["enemy"]  # fought in the enemy's realm
 	Ui.setup_screen(self, false)
 	rng.randomize()
 	if GameSettings.online_match_id != "":
@@ -44,13 +49,25 @@ func _ready() -> void:
 	_build_ui()
 	_view.viewer = human  # under fog of war the map and the player list show what the player sees
 	_players.viewer = human
-	_view.setup(state, Looks.current()["terrain"])
+	_view.setup(state, Looks.current()["terrain"], Looks.current_id())
 	_update_hud()
 	_begin_turn.call_deferred()
 
 
 func _new_match() -> void:
 	var room := Ui.usable_size()
+	if CampaignProgress.campaign != "":
+		var c := CampaignCatalog.campaign(CampaignProgress.campaign)
+		var gods := CampaignProgress.gods_for(c["player"])
+		state = CampaignCatalog.create_match(c["id"], CampaignProgress.battle, room.x < room.y, gods[0], gods[1],
+			CampaignProgress.difficulty, rng)
+		if state != null:
+			for p in state.players:
+				if not p.is_ai:
+					human = p.index
+			return
+		push_error("campaign board missing: %s %d" % [c["id"], CampaignProgress.battle + 1])
+		CampaignProgress.campaign = ""
 	var aspect := 0.85 if room.x < room.y else 1.7
 	var realm := MapGenerator.generate(rng.randi(), MapGenerator.SIZES[GameSettings.map_size], aspect, GameSettings.grid)
 	var defs: Array = [{"name": "You", "pantheon": GameSettings.pantheon, "primary": GameSettings.primary,
@@ -329,6 +346,9 @@ func _check_end() -> bool:
 	_view.interactive = false
 	for b in _layout.buttons.get_children():
 		b.queue_free()
+	if CampaignProgress.campaign != "":
+		_campaign_end(w == human)
+		return true
 	_layout.add_button("New war", func() -> void: get_tree().change_scene_to_file("res://presentation/game_screen.tscn"))
 	_layout.add_button("Main menu", _leave)
 	if w == human:
@@ -341,6 +361,29 @@ func _check_end() -> bool:
 		_end.play_lose("Defeat", "Your pantheon has fallen to %s." % by)
 		_say("Your last territory has fallen.")
 	return true
+
+
+## The end of a campaign battle: a victory is recorded and leads back to the campaign (which tells what
+## followed); a defeat offers the same battle again (a new deal on the same board).
+func _campaign_end(won: bool) -> void:
+	var b := CampaignCatalog.battle(CampaignProgress.campaign, CampaignProgress.battle)
+	if won:
+		CampaignProgress.record_victory()
+		Sound.play_later("win", 0.4)
+		_end.play_win("Victory!", b["name"])
+		_say("You won %s in %d rounds." % [b["name"], state.round_number])
+		var go := _layout.add_button("Continue", _to_campaign)
+		go.custom_minimum_size.x = 150
+	else:
+		Sound.play_later("lose", 0.4)
+		_end.play_lose("Defeat", b["name"])
+		_say("Your last territory has fallen. The board stays the same; the lands and dice are dealt again.")
+		_layout.add_button("Try again", func() -> void: get_tree().change_scene_to_file("res://presentation/game_screen.tscn"))
+		_layout.add_button("Campaign", _to_campaign)
+
+
+func _to_campaign() -> void:
+	get_tree().change_scene_to_file("res://presentation/campaign_screen.tscn")
 
 
 # --- Human input --------------------------------------------------------------------------------
@@ -554,6 +597,9 @@ func _leave() -> void:
 	if online != null:
 		_leave_online()
 		return
+	if CampaignProgress.campaign != "":
+		_to_campaign()
+		return
 	get_tree().change_scene_to_file("res://presentation/main_menu.tscn")
 
 
@@ -646,7 +692,7 @@ func _online_begin() -> void:
 		_waiting = null
 		_wait_text = null
 	_build_ui()
-	_view.setup(state, Looks.current()["terrain"])
+	_view.setup(state, Looks.current()["terrain"], Looks.current_id())
 	_update_hud()
 	_online_prompt()
 	_pump()

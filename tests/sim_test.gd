@@ -4,6 +4,8 @@ extends SceneTree
 ## Every other pair of matches is played under fog of war, and a check makes sure the computer's
 ## choices never depend on territories it cannot see.
 ## Then checks the turn order is fair (the head start): the first of two players must win 35–65%.
+## First, every campaign board (docs/CAMPAIGNS.md) is checked in both orientations, and a war between
+## computer players is played on every wide one, with that battle's rivals, starting lands and fog.
 ##   godot --headless --path . -s tests/sim_test.gd [-- --matches=40 --seats=100]  (--seats=0 skips it)
 
 const MAX_TURNS := 3000
@@ -20,6 +22,7 @@ func _init() -> void:
 	var failures := 0 if _test_oath_after_awakening() else 1
 	if not _test_fog_blindness():
 		failures += 1
+	failures += _test_campaigns()
 	var wins := {}
 	var god_wins := {}
 	var god_games := {}
@@ -202,6 +205,76 @@ func _test_turn_order(per: int) -> bool:
 			print("turn order is unfair: the first of two players won %.0f%%" % (100.0 * first))
 			ok = false
 	return ok
+
+
+## Every campaign board: it loads, has its territories, all connected, none smaller than the generator
+## allows, no obstacle inside a territory; a regions start gives every side its share; and a war on the
+## wide board ends. Returns the failures.
+func _test_campaigns() -> int:
+	var failures := 0
+	var wars := 0
+	var t0 := Time.get_ticks_msec()
+	for c in CampaignCatalog.CAMPAIGNS:
+		for i in CampaignCatalog.BATTLES:
+			var label := "%s %d" % [c["id"], i + 1]
+			for tall in [false, true]:
+				var m := CampaignCatalog.load_map(c["id"], i, tall)
+				var expected: int = MapGenerator.SIZES[CampaignCatalog.battle_size(i)]
+				if m == null or not _check_map(m, expected):
+					print("campaign board %s %s is missing or broken" % [label, "tall" if tall else "wide"])
+					failures += 1
+					continue
+				for t in m.territories:
+					if t.cells.size() < MapGenerator.MIN_TERRITORY_CELLS:
+						print("%s: territory %d has %d cells" % [label, t.id, t.cells.size()])
+						failures += 1
+					for cell in t.cells:
+						if m.obstacle_at(cell) != "":
+							print("%s: an obstacle inside territory %d" % [label, t.id])
+							failures += 1
+				if m.grid != CampaignCatalog.battle_grid(i):
+					print("%s: the board is %s, the battle wants %s" % [label, m.grid, CampaignCatalog.battle_grid(i)])
+					failures += 1
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 77 + i
+			var g: Array = [GodCatalog.gods_of(c["player"], GodCatalog.PRIMARY)[i % 3]["id"],
+				GodCatalog.gods_of(c["player"], GodCatalog.SECONDARY)[(i + 1) % 3]["id"]]
+			var state := CampaignCatalog.create_match(c["id"], i, false, g[0], g[1], 1, rng)
+			if state == null:
+				failures += 1
+				continue
+			var sides := state.players.size()
+			if CampaignCatalog.battle_regions(i):
+				for p in state.players:
+					var own := state.territories_of(p.index).size()
+					if absi(own * sides - state.map.count()) > sides:
+						print("%s: a side starts with %d of %d territories" % [label, own, state.map.count()])
+						failures += 1
+			for p in state.players:
+				p.is_ai = true
+				p.ai_level = 1
+			var turns := 0
+			while state.winner() < 0 and turns < MAX_TURNS:
+				var mir := AiPlayer.choose_miracle(state, rng)
+				if not mir.is_empty():
+					state.cast_miracle(mir["god"], mir["target"])
+				var guard := 0
+				while guard < 200 and state.winner() < 0:
+					guard += 1
+					var choice := AiPlayer.choose_attack(state, rng)
+					if choice.is_empty():
+						break
+					state.attack(choice[0], choice[1], rng)
+				if state.winner() >= 0:
+					break
+				state.end_turn(rng)
+				turns += 1
+			wars += 1
+			if state.winner() < 0:
+				print("%s: the war did not finish after %d turns" % [label, turns])
+				failures += 1
+	print("campaign boards: %d wars, %d failures, %d ms" % [wars, failures, Time.get_ticks_msec() - t0])
+	return failures
 
 
 func _check_map(m: RealmMap, expected: int) -> bool:
