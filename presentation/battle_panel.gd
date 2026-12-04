@@ -216,14 +216,18 @@ func play(result: Dictionary, state: MatchState, speed: float) -> void:
 				r.rotation = _rng.randf_range(-0.5, 0.5)
 		await get_tree().create_timer(0.06).timeout
 		elapsed += 0.06
+	var champions := [str(result.get("attack_champion", "")), str(result.get("defense_champion", ""))]
 	for i in 2:
 		var rerolled: Array = sides[i][4]
 		for k in dice[i].size():
 			var r: TextureRect = dice[i][k]
-			r.texture = DiceArt.face(skins[i], sides[i][1][k])
+			var v: int = sides[i][1][k]
+			r.texture = DiceArt.face(skins[i], clampi(v, 1, 6))  # a fury die's 8 shows a six, marked 8
 			r.rotation = 0.0
 			if k < rerolled.size() and rerolled[k]:
 				_mark_reroll(r, sides[i][5])
+			if champions[i] != "" and k == dice[i].size() - 1:  # the champion die is rolled last
+				_mark_champion(r, champions[i], v, state.players[sides[i][0]])
 		var notes: Array = sides[i][5].duplicate()
 		if not rerolled.has(true):  # say so when a reroll rule had nothing to do
 			notes = notes.map(func(n: String) -> String: return n + " (no 1s this time)" if n.ends_with("1s rolled again") else n)
@@ -320,6 +324,38 @@ func _mark_reroll(r: TextureRect, notes: Array) -> void:
 	was.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	r.add_child(was)
 	r.tooltip_text = "Rolled a 1, rolled again. " + " ".join(notes)
+
+
+## The champion die (MECHANICS.md §8): a frame in its colour, and its value when its face cannot show
+## it (a forged die's faces are not a d6's) or the hero's crown.
+func _mark_champion(r: TextureRect, kind: String, value: int, owner: MatchState.PlayerState) -> void:
+	var col: Color = RealmView.CHAMPION_COLORS.get(kind, GOLD)
+	var path := RealmView.forged_die_path(owner.pantheon, kind)
+	if Forge.is_forged(kind) and ResourceLoader.exists(path):
+		r.texture = load(path)  # the forged die itself (its value is written on it below)
+	var frame := Panel.new()
+	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box := StyleBoxFlat.new()
+	box.draw_center = false
+	box.border_color = col
+	box.set_border_width_all(4)
+	box.set_corner_radius_all(6)
+	frame.add_theme_stylebox_override("panel", box)
+	r.add_child(frame)
+	var tag := Label.new()
+	tag.text = ("♛ %d" % owner.hero_level) if kind == Forge.HERO else str(value)
+	tag.add_theme_font_size_override("font_size", maxi(12, roundi(r.size.x * 0.34)))
+	tag.add_theme_color_override("font_color", col.lightened(0.35))
+	tag.add_theme_color_override("font_outline_color", Color.BLACK)
+	tag.add_theme_constant_override("outline_size", 5)
+	tag.position = Vector2(r.size.x * 0.62, -r.size.x * 0.36)
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.add_child(tag)
+	if kind == Forge.HERO:
+		r.tooltip_text = "%s leads this stack: +%d to its total." % [Heroes.hero_name(owner.pantheon), owner.hero_level]
+	else:
+		r.tooltip_text = "%s (%s): rolled %d." % [Forge.NAMES[kind], Forge.TEXT[kind], value]
 
 
 func _die(side: float, skin: String) -> TextureRect:

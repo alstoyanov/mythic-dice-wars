@@ -10,7 +10,7 @@ func _ready() -> void:
 	text.bbcode_enabled = true
 	text.fit_content = false
 	text.scroll_active = true
-	text.text = _rules() + _gods()
+	text.text = _rules() + _mechanics() + _gods()
 	col.add_child(text)
 	Ui.on_resize(text, func() -> void:
 		text.custom_minimum_size = Vector2(minf(720.0, Ui.panel_content_width()), minf(460.0, Ui.usable_size().y - 220.0)))
@@ -63,6 +63,23 @@ Points only come from rated wars and never go down. Your [b]rating[/b] (Glicko-2
 [b]Battles.[/b] Every attack you make fills the screen: both armies' dice tumble out of their towers. Under each tray the total is taken apart: the dice, then every god's bonus or penalty by name. A die with a gold frame was a 1 that a god had rolled again. In Settings you choose how long the result stays, or to wait until you press Continue (or click anywhere). The computer's attacks, on you too, are shown only on the map: an arrow for a second, then the outcome. Turn on "Show the computer's battles" in Settings to see their dice as well.
 
 """ % [MatchState.RESERVE_CAP, MatchState.AWAKEN_CONQUESTS]
+
+
+## The mythic mechanics (docs/MECHANICS.md): what each does, and where they are met.
+func _mechanics() -> String:
+	var out := """[b][font_size=20]The mythic mechanics[/font_size][/b]
+In New War, [b]Rules[/b] chooses them: [b]Classic[/b] (none: the war as above), [b]Mythic[/b] (all of them) or [b]Custom[/b] (any of them). The campaigns bring them in one at a time, each campaign one more, and keep them. Online wars are Classic.
+
+"""
+	for id in Mechanics.available():
+		out += "[b]%s.[/b] %s
+
+" % [Mechanics.NAMES[id], Mechanics.TEXT[id]]
+	if Mechanics.EPIC_AVAILABLE:
+		out += "[b]Epic realms.[/b] %s
+
+" % Mechanics.EPIC_TEXT
+	return out
 
 
 func _gods() -> String:

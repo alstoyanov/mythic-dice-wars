@@ -1,7 +1,8 @@
 class_name DiceOdds
 extends RefCounted
 ## Exact chances for battles: the distribution of the sum of n dice, for plain dice, dice whose 1s are
-## rolled again, and dice that never show 1. Used by the computer players and the attack preview.
+## rolled again, and dice that never show 1, and a stack with a forged champion die (Forge: its own
+## faces, one of the stack's dice). Used by the computer players and the attack preview.
 
 enum Mode { PLAIN, REROLL_ONES, NO_ONES }
 
@@ -45,13 +46,39 @@ static func distribution(n: int, mode: int) -> PackedFloat64Array:
 	return d
 
 
-## The chance that `att_n` dice (+ `bonus`, which may be negative) beat `def_n` dice.
-static func win_chance(att_n: int, att_mode: int, def_n: int, def_mode: int, bonus: int, ties_win: bool) -> float:
-	var key := "%d %d %d %d %d %s" % [att_n, att_mode, def_n, def_mode, bonus, ties_win]
+## The distribution of a stack of `n` dice whose last die is the forged champion `kind` ("" or "hero":
+## all plain): n - 1 plain dice in `mode` and the forged die's own faces.
+static func stack_distribution(n: int, mode: int, kind: String) -> PackedFloat64Array:
+	if not Forge.is_forged(kind) or n < 1:
+		return distribution(n, mode)
+	var key := "%d %d %s" % [n, mode, kind]
+	if _dists.has(key):
+		return _dists[key]
+	var base := distribution(n - 1, mode)
+	var faces: Array = Forge.FACES[kind]
+	var top := 0
+	for v in faces:
+		top = maxi(top, int(v))
+	var out := PackedFloat64Array()
+	out.resize(base.size() + top)
+	for s in base.size():
+		if base[s] == 0.0:
+			continue
+		for v in faces:
+			out[s + int(v)] += base[s] / faces.size()
+	_dists[key] = out
+	return out
+
+
+## The chance that `att_n` dice (+ `bonus`, which may be negative) beat `def_n` dice; a stack's forged
+## champion die (`att_kind`, `def_kind`) rolls its own faces.
+static func win_chance(att_n: int, att_mode: int, def_n: int, def_mode: int, bonus: int, ties_win: bool,
+		att_kind: String = "", def_kind: String = "") -> float:
+	var key := "%d %d %d %d %d %s %s %s" % [att_n, att_mode, def_n, def_mode, bonus, ties_win, att_kind, def_kind]
 	if _chances.has(key):
 		return _chances[key]
-	var a := distribution(att_n, att_mode)
-	var d := distribution(def_n, def_mode)
+	var a := stack_distribution(att_n, att_mode, att_kind)
+	var d := stack_distribution(def_n, def_mode, def_kind)
 	var p := 0.0
 	for sa in a.size():
 		if a[sa] == 0.0:
@@ -81,4 +108,5 @@ static func attack_chance(state: MatchState, from: int, to: int) -> float:
 	var mods := state.attack_modifiers(from, to)
 	var bonus := MatchState._sum(mods["attack"]) - MatchState._sum(mods["defense"])
 	var ties: bool = fa.get("attack_wins_ties", false) or fd.get("defense_loses_ties", false)
-	return win_chance(state.dice[from], att_mode, state.dice[to], def_mode, bonus, ties)
+	return win_chance(state.dice[from], att_mode, state.dice[to], def_mode, bonus, ties,
+		state.champion_at(from), state.champion_at(to))

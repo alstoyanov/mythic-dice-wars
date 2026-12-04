@@ -15,6 +15,7 @@ var _grid: HFlowContainer
 var _options: GridContainer
 var _picks: Array[OptionButton] = []
 var _buttons: HBoxContainer  ## Back, the book, Next
+var _rules_pick: OptionButton
 
 
 func _ready() -> void:
@@ -52,7 +53,7 @@ func _ready() -> void:
 	var options := _options
 	_option(options, "Players", range(2, 9).map(func(n: int) -> String: return "%d (you and %d %s)" % [n, n - 1, "rival" if n == 2 else "rivals"]),
 		GameSettings.players - 2, func(i: int) -> void: GameSettings.players = i + 2)
-	var sizes: Array = MapGenerator.SIZES.keys()
+	var sizes: Array = MapGenerator.offered_sizes()
 	_option(options, "Realm size", sizes.map(func(k: String) -> String:
 			return "%s (%d territories)" % [k.capitalize(), MapGenerator.SIZES[k]]),
 		sizes.find(GameSettings.map_size), func(i: int) -> void: GameSettings.map_size = sizes[i])
@@ -67,6 +68,15 @@ func _ready() -> void:
 		0 if GameSettings.head_start else 1, func(i: int) -> void: GameSettings.head_start = i == 0)
 	_option(options, "Fog of war", ["Off", "On (see only near your land)"],
 		1 if GameSettings.fog else 0, func(i: int) -> void: GameSettings.fog = i == 1)
+	# The mythic mechanics (docs/MECHANICS.md): Classic, all of them, or a chosen few (a page of switches).
+	if not Mechanics.available().is_empty():
+		_option(options, "Rules", Mechanics.PRESETS.map(func(p: String) -> String: return _preset_text(p)),
+			Mechanics.PRESETS.find(GameSettings.rules_preset), func(i: int) -> void:
+				GameSettings.rules_preset = Mechanics.PRESETS[i]
+				if GameSettings.rules_preset == "custom":
+					_open_custom())
+		_rules_pick = _picks[-1]
+		_rules_pick.tooltip_text = "Classic: the rules as they were. Mythic: holy sites, omens, heroes, rites, ages, forged dice and wonders. Custom: choose."
 
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -202,6 +212,21 @@ func _option(grid: GridContainer, label_text: String, items: Array, selected: in
 		Sound.play("toggle")
 		on_pick.call(i))
 	grid.add_child(pick)
+
+
+## A Rules choice as the picker shows it ("Custom (3 of 7)…").
+static func _preset_text(preset: String) -> String:
+	if preset == "custom":
+		var n := Mechanics.rules_from(GameSettings.custom_rules).size()
+		return "Custom (%d of %d)…" % [n, Mechanics.available().size()]
+	return Mechanics.PRESET_NAMES[preset]
+
+
+func _open_custom() -> void:
+	var page := RulesOverlay.new()
+	add_child(page)
+	page.changed.connect(func() -> void:
+		_rules_pick.set_item_text(Mechanics.PRESETS.find("custom"), _preset_text("custom")))
 
 
 func _on_next() -> void:

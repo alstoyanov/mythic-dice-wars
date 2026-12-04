@@ -110,7 +110,7 @@ func _fill_brief() -> void:
 	var accent: Color = UiTheme.current_palette()["accent"]
 	var name_label := _text("Battle %d · %s" % [_selected + 1, b["name"]], 20, accent, w)
 	name_label.add_theme_font_override("font", UiTheme.title_font())
-	var size_name := CampaignCatalog.battle_size(_selected)
+	var size_name := CampaignCatalog.size_of(_id, _selected)
 	var facts := "%s board (%d territories), %s · %d %s · %s" % [size_name.capitalize(), MapGenerator.SIZES[size_name],
 		"hexagons" if CampaignCatalog.battle_grid(_selected) == RealmMap.GRID_HEX else "squares",
 		b["rivals"].size(), "rival" if b["rivals"].size() == 1 else "rivals",
@@ -142,6 +142,19 @@ func _fill_brief() -> void:
 	if CampaignCatalog.battle_fog(_selected):
 		special.append("Fog of war: you see only your lands and their neighbours.")
 	_text(" ".join(special), 14, Color(0.85, 0.95, 1.0), w)
+	# The mythic mechanics (docs/MECHANICS.md §12): those of this campaign and the ones before it.
+	var rules := Mechanics.rules_for_campaign(_id)
+	if not rules.is_empty():
+		var fresh := Mechanics.introduced_by(_id)
+		var line := "Rules: %s." % _sentence(Mechanics.describe(rules))
+		if fresh != "":
+			line += " New in this campaign: %s — %s" % [Mechanics.NAMES[fresh], Mechanics.SUMMARY[fresh]]
+		var ages: Dictionary = b.get("ages", {})
+		if rules.has(Mechanics.AGES) and not ages.is_empty():
+			var plan := Ages.plan(MapGenerator.SIZES[size_name], ages)
+			line += " Here the calendar runs only to %s%s." % [Ages.age_name(plan["last"], CampaignCatalog.campaign(_id)["enemy"]),
+				"" if plan["long_count"] else ", and the war is won by conquest alone"]
+		_text(line, 14, Color(1.0, 0.92, 0.7), w)
 	_text(CampaignStory.briefing(_id, _selected), 15, Color.WHITE, w)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)

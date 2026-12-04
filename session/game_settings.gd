@@ -33,6 +33,12 @@ static var ai_level: int = 1  ## see AiPlayer.LEVEL_NAMES
 static var awakening: String = "milestone"  ## when secondary gods wake: "milestone" or "start"
 static var head_start: bool = true  ## later players get a head start against the first-mover advantage
 static var fog: bool = false  ## fog of war: everyone sees only their own territories and their neighbours
+## The mythic mechanics (docs/MECHANICS.md): "classic", "mythic" or "custom" (then `custom_rules`).
+static var rules_preset: String = "classic"
+static var custom_rules: Array = []  ## mechanic ids (Mechanics.ALL) of the Custom preset
+## The tips for the mechanics: shown at the start of a war for each mechanic not yet taught.
+static var show_tips: bool = true
+static var seen_tips: Array = []  ## mechanic ids (and "epic") already explained
 
 ## Online: the war the online lobby sends the game screen to (not saved; "" = a local war).
 static var online_match_id: String = ""
@@ -66,7 +72,7 @@ static func ensure_loaded() -> void:
 	secondary = str(cfg.get_value("war", "secondary", secondary))
 	players = clampi(int(cfg.get_value("war", "players", players)), 2, 8)
 	map_size = str(cfg.get_value("war", "map_size", map_size))
-	if not MapGenerator.SIZES.has(map_size):
+	if not MapGenerator.offered_sizes().has(map_size):
 		map_size = "medium"
 	grid = str(cfg.get_value("war", "grid", grid))
 	if grid != RealmMap.GRID_HEX:
@@ -75,9 +81,15 @@ static func ensure_loaded() -> void:
 	awakening = str(cfg.get_value("war", "awakening", awakening))
 	head_start = bool(cfg.get_value("war", "head_start", head_start))
 	fog = bool(cfg.get_value("war", "fog", fog))
+	rules_preset = str(cfg.get_value("war", "rules_preset", rules_preset))
+	if not Mechanics.PRESETS.has(rules_preset):
+		rules_preset = "classic"
+	custom_rules = Mechanics.rules_from(cfg.get_value("war", "custom_rules", [])).keys()
+	show_tips = bool(cfg.get_value("display", "show_tips", show_tips))
+	seen_tips = Array(cfg.get_value("display", "seen_tips", []))
 	online_players = clampi(int(cfg.get_value("online", "players", online_players)), 2, 6)
 	online_size = str(cfg.get_value("online", "size", online_size))
-	if not MapGenerator.SIZES.has(online_size):
+	if not MapGenerator.ONLINE_SIZES.has(online_size):
 		online_size = "medium"
 	online_grid = RealmMap.GRID_HEX if str(cfg.get_value("online", "grid", online_grid)) == RealmMap.GRID_HEX else RealmMap.GRID_SQUARE
 	online_kind = str(cfg.get_value("online", "kind", online_kind))
@@ -102,6 +114,11 @@ static func _fix_gods() -> void:
 static func set_pantheon(id: String) -> void:
 	pantheon = id
 	_fix_gods()
+
+
+## The rule set of a New War or Quick War (Mechanics.rules_for_preset).
+static func war_rules() -> Dictionary:
+	return Mechanics.rules_for_preset(rules_preset, custom_rules)
 
 
 ## Seconds a battle's result stays on the battle screen (WAIT: until Continue).
@@ -132,6 +149,10 @@ static func save() -> void:
 	cfg.set_value("war", "awakening", awakening)
 	cfg.set_value("war", "head_start", head_start)
 	cfg.set_value("war", "fog", fog)
+	cfg.set_value("war", "rules_preset", rules_preset)
+	cfg.set_value("war", "custom_rules", custom_rules)
+	cfg.set_value("display", "show_tips", show_tips)
+	cfg.set_value("display", "seen_tips", seen_tips)
 	cfg.set_value("online", "players", online_players)
 	cfg.set_value("online", "size", online_size)
 	cfg.set_value("online", "grid", online_grid)

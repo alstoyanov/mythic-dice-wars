@@ -17,6 +17,14 @@ the campaigns' obstacles (mountains, forests) can take painted pieces, as they a
 | [08_sound_effects.md](08_sound_effects.md) | sound effects, awakening voices | 21 |
 | [09_obstacles.md](09_obstacles.md) | painted mountains and forests for the campaign maps | 9 |
 | [10_campaigns.md](10_campaigns.md) | a painted map and a story picture per campaign | 16 |
+| [11_holy_sites.md](11_holy_sites.md) | the holy sites' emblems: a row of five per realm | 9 |
+| [12_heroes.md](12_heroes.md) | a portrait of each pantheon's hero | 9 |
+| [13_wonders.md](13_wonders.md) | each pantheon's wonder, as a star emblem | 9 |
+| [14_ages_omens.md](14_ages_omens.md) | the ages, flood and end of each realm (a row of six); the nine omens | 18 |
+| [15_forged_dice_rites.md](15_forged_dice_rites.md) | the bronze and fury dice of each pantheon; the rites' icons | 12 |
+
+Files 11–15 are the art of the mythic mechanics (docs/MECHANICS.md §16). The game draws all of it in code until the
+pictures exist, and picks each up as soon as `python tools/prepare_assets.py generated` has cut it.
 
 ## Done and in the game
 

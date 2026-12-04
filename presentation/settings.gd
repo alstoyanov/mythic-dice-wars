@@ -69,6 +69,28 @@ func _ready() -> void:
 		Sound.play("toggle"))
 	col.add_child(rivals)
 
+	var tips_row := HBoxContainer.new()
+	tips_row.add_theme_constant_override("separation", 12)
+	col.add_child(tips_row)
+	var tips := CheckButton.new()
+	tips.text = "Explain new mechanics when they first appear"
+	tips.button_pressed = GameSettings.show_tips
+	tips.toggled.connect(func(on: bool) -> void:
+		GameSettings.show_tips = on
+		Sound.play("toggle"))
+	tips_row.add_child(tips)
+	var again := Button.new()
+	again.text = "Show them all again"
+	again.disabled = GameSettings.seen_tips.is_empty()
+	again.tooltip_text = "The holy sites, omens, heroes, rites, ages, forged dice, wonders and Epic realms are explained again, each the next time a war has it."
+	again.pressed.connect(func() -> void:
+		GameSettings.seen_tips.clear()
+		GameSettings.show_tips = true
+		tips.button_pressed = true
+		again.disabled = true
+		Sound.play("toggle"))
+	tips_row.add_child(again)
+
 	if AppWindow.can_fullscreen():
 		var full := CheckButton.new()
 		full.text = "Full screen (F11)"

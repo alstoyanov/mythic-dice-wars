@@ -316,7 +316,7 @@ func _show_create() -> void:
 	_pick(grid, "players", "Players", range(2, 7).map(func(n: int) -> String: return "%d" % n), GameSettings.online_players - 2)
 	_pick(grid, "kind", "Kind", ["Rated (rating and ranking points)", "Friendly (not rated)", "Long-running (a day per turn, rated)"],
 		GameSettings.ONLINE_KINDS.find(GameSettings.online_kind))
-	var sizes: Array = MapGenerator.SIZES.keys()
+	var sizes: Array = MapGenerator.ONLINE_SIZES
 	_pick(grid, "size", "Realm size", sizes.map(func(k: String) -> String: return "%s (%d territories)" % [k.capitalize(), MapGenerator.SIZES[k]]),
 		sizes.find(GameSettings.online_size))
 	_pick(grid, "grid", "Board", ["Isometric squares", "Hexagons"], 1 if GameSettings.online_grid == RealmMap.GRID_HEX else 0)
@@ -345,7 +345,7 @@ func _pick(grid: GridContainer, key: String, label_text: String, items: Array, s
 func _create() -> void:
 	if _busy:
 		return
-	var sizes: Array = MapGenerator.SIZES.keys()
+	var sizes: Array = MapGenerator.ONLINE_SIZES
 	GameSettings.online_players = _picks["players"].selected + 2
 	GameSettings.online_kind = GameSettings.ONLINE_KINDS[_picks["kind"].selected]
 	GameSettings.online_size = sizes[_picks["size"].selected]

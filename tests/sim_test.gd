@@ -27,6 +27,7 @@ func _init() -> void:
 	var god_wins := {}
 	var god_games := {}
 	var total_turns := 0
+	var mythic_wars := 0
 	var t0 := Time.get_ticks_msec()
 	for i in matches:
 		var rng := RandomNumberGenerator.new()
@@ -48,32 +49,25 @@ func _init() -> void:
 				"primary": prim[rng.randi_range(0, prim.size() - 1)]["id"],
 				"secondary": sec[rng.randi_range(0, sec.size() - 1)]["id"],
 				"is_ai": true, "ai_level": rng.randi_range(0, 2)})
-		var state := MatchState.create(realm, defs, rng, "milestone" if i % 2 == 0 else "start")
-		state.fog = i % 4 >= 2
+		# Every fourth war with the mythic mechanics (docs/MECHANICS.md), fog on in half of those.
+		var mythic := i % 4 == 1
+		var war_rules := Mechanics.rules_for_preset("mythic") if mythic else {}
+		if mythic:
+			mythic_wars += 1
+		var state := MatchState.create(realm, defs, rng, "milestone" if i % 2 == 0 else "start", true,
+			PackedInt32Array(), war_rules, i % 4 >= 2 or (mythic and i % 8 == 1))
 		for d in defs:
 			for g in [d["primary"], d["secondary"]]:
 				god_games[g] = god_games.get(g, 0) + 1.0 / players  # a fair share of a win
 		var turns := 0
-		while state.winner() < 0 and turns < MAX_TURNS:
-			var m := AiPlayer.choose_miracle(state, rng)
-			if not m.is_empty():
-				state.cast_miracle(m["god"], m["target"])
-			var guard := 0
-			while guard < 200:
-				guard += 1
-				var choice := AiPlayer.choose_attack(state, rng)
-				if choice.is_empty():
-					break
-				state.attack(choice[0], choice[1], rng)
-				if not _check_state(state):
-					failures += 1
-					break
-				if state.winner() >= 0:
-					break
-			if state.winner() >= 0:
-				break
-			state.end_turn(rng)
+		var broken := [false]
+		while state.winner() < 0 and turns < MAX_TURNS and not broken[0]:
+			AiPlayer.play_turn(state, rng, func(_action: Dictionary, _r: Dictionary) -> void:
+				if not broken[0] and not _check_state(state):
+					broken[0] = true)
 			turns += 1
+		if broken[0]:
+			failures += 1
 		total_turns += turns
 		var w := state.winner()
 		if w < 0:
@@ -84,7 +78,8 @@ func _init() -> void:
 		wins[pw.pantheon] = wins.get(pw.pantheon, 0) + 1
 		god_wins[pw.primary] = god_wins.get(pw.primary, 0) + 1
 		god_wins[pw.secondary] = god_wins.get(pw.secondary, 0) + 1
-	print("%d matches, %d failures, %.1f turns on average, %d ms" % [matches, failures, float(total_turns) / matches, Time.get_ticks_msec() - t0])
+	print("%d matches (%d with the mythic mechanics), %d failures, %.1f turns on average, %d ms" % [matches, mythic_wars, failures,
+		float(total_turns) / matches, Time.get_ticks_msec() - t0])
 	print("wins by pantheon: ", wins)
 	print("god: wins / fair share (1.00 = average)")
 	var ids: Array = god_games.keys()
@@ -113,8 +108,8 @@ func _test_fog_blindness() -> bool:
 			var sec := GodCatalog.gods_of(pan["id"], GodCatalog.SECONDARY)
 			defs.append({"name": "AI %d" % k, "pantheon": pan["id"], "primary": prim[k % prim.size()]["id"],
 				"secondary": sec[k % sec.size()]["id"], "is_ai": true, "ai_level": k % 3})
-		var state := MatchState.create(realm, defs, rng, "start")
-		state.fog = true
+		var state := MatchState.create(realm, defs, rng, "start", true, PackedInt32Array(),
+			Mechanics.rules_for_preset("mythic") if i % 2 == 0 else {}, true)
 		for turn in 40:
 			if state.winner() >= 0:
 				break
@@ -129,32 +124,31 @@ func _test_fog_blindness() -> bool:
 				scramble.seed = seed_now + 1
 				for t in state.owners.size():
 					if not state.can_see(p, t):
-						state.dice[t] = scramble.randi_range(1, state.max_dice(state.owners[t]))
+						state.dice[t] = scramble.randi_range(1, state.cap_of(t))
 				var second := _ai_choices(state, seed_now)
 				state.dice = real
 				checks += 1
 				if str(first) != str(second):
 					print("fog test: the AI's choice changed with dice it cannot see: %s vs %s" % [first, second])
 					return false
-				var choice: Array = first[1]
-				if choice.is_empty():
+				var action: Dictionary = first
+				if action.is_empty():
 					break
-				if not state.can_see(p, choice[1]):
+				if action["kind"] == "attack" and not state.can_see(p, action["to"]):
 					print("fog test: the AI attacked a territory it cannot see")
 					return false
-				state.attack(choice[0], choice[1], rng)
+				AiPlayer.apply(state, action, rng)
 			if state.winner() < 0:
 				state.end_turn(rng)
 	print("fog test: ok (%d choices checked)" % checks)
 	return true
 
 
-## The current computer player's miracle and attack, with the random numbers fixed by `seed_value`.
-static func _ai_choices(state: MatchState, seed_value: int) -> Array:
+## The current computer player's next action, with the random numbers fixed by `seed_value`.
+static func _ai_choices(state: MatchState, seed_value: int) -> Dictionary:
 	var r := RandomNumberGenerator.new()
 	r.seed = seed_value
-	var m := AiPlayer.choose_miracle(state, r)
-	return [m, AiPlayer.choose_attack(state, r)]
+	return AiPlayer.choose_action(state, r)
 
 
 ## The first-mover advantage: without the head start the first of two players wins about 80%.
@@ -181,19 +175,8 @@ func _test_turn_order(per: int) -> bool:
 			var state := MatchState.create(realm, defs, rng)
 			var turns := 0
 			while state.winner() < 0 and turns < MAX_TURNS:
-				var m := AiPlayer.choose_miracle(state, rng)
-				if not m.is_empty():
-					state.cast_miracle(m["god"], m["target"])
-				var guard := 0
-				while guard < 200 and state.winner() < 0:
-					guard += 1
-					var choice := AiPlayer.choose_attack(state, rng)
-					if choice.is_empty():
-						break
-					state.attack(choice[0], choice[1], rng)
-				if state.winner() < 0:
-					state.end_turn(rng)
-					turns += 1
+				AiPlayer.play_turn(state, rng)
+				turns += 1
 			if state.winner() >= 0:
 				wins[state.winner()] += 1
 		var line := "turn order, %d players, wins by place:" % players
@@ -219,7 +202,7 @@ func _test_campaigns() -> int:
 			var label := "%s %d" % [c["id"], i + 1]
 			for tall in [false, true]:
 				var m := CampaignCatalog.load_map(c["id"], i, tall)
-				var expected: int = MapGenerator.SIZES[CampaignCatalog.battle_size(i)]
+				var expected: int = MapGenerator.SIZES[CampaignCatalog.size_of(c["id"], i)]
 				if m == null or not _check_map(m, expected):
 					print("campaign board %s %s is missing or broken" % [label, "tall" if tall else "wide"])
 					failures += 1
@@ -255,19 +238,7 @@ func _test_campaigns() -> int:
 				p.ai_level = 1
 			var turns := 0
 			while state.winner() < 0 and turns < MAX_TURNS:
-				var mir := AiPlayer.choose_miracle(state, rng)
-				if not mir.is_empty():
-					state.cast_miracle(mir["god"], mir["target"])
-				var guard := 0
-				while guard < 200 and state.winner() < 0:
-					guard += 1
-					var choice := AiPlayer.choose_attack(state, rng)
-					if choice.is_empty():
-						break
-					state.attack(choice[0], choice[1], rng)
-				if state.winner() >= 0:
-					break
-				state.end_turn(rng)
+				AiPlayer.play_turn(state, rng)
 				turns += 1
 			wars += 1
 			if state.winner() < 0:
@@ -305,8 +276,32 @@ func _check_map(m: RealmMap, expected: int) -> bool:
 
 func _check_state(s: MatchState) -> bool:
 	for t in s.owners.size():
-		if s.dice[t] < 1 or s.dice[t] > s.max_dice(s.owners[t]):
-			print("territory %d has %d dice" % [t, s.dice[t]])
+		if s.dice[t] < 1 or s.dice[t] > s.cap_of(t):
+			print("territory %d has %d dice (cap %d)" % [t, s.dice[t], s.cap_of(t)])
+			return false
+	# The mythic mechanics: champions on real territories, one hero per player at most, sites and
+	# wonders on real territories, a hero that is down is not on the map.
+	var heroes := {}
+	for t: int in s.champions:
+		if t < 0 or t >= s.owners.size():
+			print("a champion die off the map: %d" % t)
+			return false
+		if s.champions[t] == Forge.HERO:
+			var o := s.owners[t]
+			if heroes.has(o):
+				print("player %d has two heroes" % o)
+				return false
+			heroes[o] = true
+			if s.players[o].hero_down > 0:
+				print("player %d's hero is both down and on the map" % o)
+				return false
+	for t: int in s.sites:
+		if t < 0 or t >= s.owners.size():
+			print("a site off the map: %d" % t)
+			return false
+	for t: int in s.wonders:
+		if t < 0 or t >= s.owners.size():
+			print("a wonder off the map: %d" % t)
 			return false
 	return true
 

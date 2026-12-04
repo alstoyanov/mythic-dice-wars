@@ -36,6 +36,9 @@ const OBSTACLES: Array[String] = ["", "mountains", "river", "swamp", "canyon", "
 ## How a board file writes each obstacle's cells (to_dict): two characters, like a territory's number.
 const OBSTACLE_CODES: Array[String] = ["", "^^", "~~", "%%", "vv", "TT", "**", "::"]
 var cell_obstacle: PackedByteArray = PackedByteArray()
+## Holy sites designed into the board (a campaign's, docs/MECHANICS.md §12.3): territory -> kind
+## (HolySites). Empty on a random realm (the war places its own when the mechanic is on).
+var sites: Dictionary = {}
 
 const DIRS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 ## Hex neighbours in the order: lower right, upper right, up, upper left, lower left, down.
@@ -154,7 +157,7 @@ func _deepest_cell(t: Territory) -> Vector2i:
 ## The realm as a board file (campaigns/maps/*.json): {grid, size, territories, elevation (per
 ## territory), rows}. Each row has two characters per cell: the territory's number ("07"), ".." for the
 ## sea, or an obstacle's code (OBSTACLE_CODES: "^^" mountains, "~~" river, "%%" swamp, "vv" canyon, "TT"
-## forest, "**" lava, "::" dunes). Up to 100 territories.
+## forest, "**" lava, "::" dunes). Up to 100 territories. Optionally "sites": {"<territory>": kind}.
 func to_dict() -> Dictionary:
 	var rows: Array[String] = []
 	for y in size:
@@ -172,7 +175,15 @@ func to_dict() -> Dictionary:
 	var elevation: Array[int] = []
 	for t in territories:
 		elevation.append(t.elevation)
-	return {"grid": grid, "size": size, "territories": count(), "elevation": elevation, "rows": rows}
+	var out := {"grid": grid, "size": size, "territories": count(), "elevation": elevation, "rows": rows}
+	if not sites.is_empty():
+		var named := {}
+		var keys: Array = sites.keys()
+		keys.sort()
+		for t: int in keys:
+			named[str(t)] = sites[t]
+		out["sites"] = named
+	return out
 
 
 ## A realm from a board file (to_dict); null if the file is broken.
@@ -212,5 +223,10 @@ static func from_dict(d: Dictionary) -> RealmMap:
 	for t in m.territories:
 		if t.cells.is_empty():
 			return null
+	var named: Dictionary = d.get("sites", {})
+	for key in named:
+		var t := int(key)
+		if t >= 0 and t < m.territories.size():
+			m.sites[t] = str(named[key])
 	m.finish()
 	return m

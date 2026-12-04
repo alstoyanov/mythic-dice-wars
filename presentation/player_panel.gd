@@ -3,7 +3,8 @@ extends PanelContainer
 ## Beside the map: one row per player in turn order with their colour, gods, territories, dice, the
 ## reinforcement they would get (largest region), reserve and favour (and in round 1 their head start). The player whose turn it is is
 ## framed; an eliminated player is dimmed. Hovering a god's portrait explains their powers; clicking
-## it asks for the god's page (god_pressed).
+## it asks for the god's page (god_pressed). With the mythic mechanics (docs/MECHANICS.md) a line more:
+## the hero's level, the rites, the holy sites and the wonders held.
 ##
 ## The rows are built once (again only if the players or their gods change); update() only changes
 ## their texts and looks, so it costs next to nothing after every battle (a phone notices).
@@ -38,6 +39,7 @@ class _Row:
 	var reinforce: Label
 	var reserve: Label
 	var favour: Label
+	var mythic: Label
 	var note: Label
 
 
@@ -94,12 +96,44 @@ func update(state: MatchState) -> void:
 			_set_stat(row.reinforce, "+?" if hidden else "+%d" % state.reinforcement_preview(p.index), fog_tip if hidden else "Reinforcements at the end of the turn")
 			_set_stat(row.reserve, "?" if hidden else str(p.reserve), fog_tip if hidden else "Reserve: dice waiting for room")
 			_set_stat(row.favour, str(p.favor), "Favour: pays for miracles")
+		var mythic := _mythic_text(state, p)
+		row.mythic.visible = mythic[0] != "" and not p.eliminated
+		row.mythic.text = mythic[0]
+		row.mythic.tooltip_text = mythic[1]
 		var note := state.round_number == 1 and p.head_start > 0 and not hidden and not p.eliminated  # what made up for moving later
 		row.note.visible = note
 		if note:
 			row.note.text = "Head start +%d dice" % p.head_start
 			row.note.tooltip_text = "Moves %d of %d, so this player began with %d extra dice.
 The later in the turn order, the bigger the head start." % [p.index + 1, state.players.size(), p.head_start]
+
+
+## A player's mythic line and its tooltip: [text, tip] ("" without the mechanics).
+static func _mythic_text(state: MatchState, p: MatchState.PlayerState) -> Array:
+	var parts: Array[String] = []
+	var tip: Array[String] = []
+	if state.has_rule(Mechanics.HEROES):
+		var name := Heroes.hero_name(p.pantheon)
+		parts.append("%s %s" % [name, "fallen" if state.hero_at(p.index) < 0 else "lv %d" % p.hero_level])
+		tip.append("%s: level %d (%d victories)" % [name, p.hero_level, p.hero_xp])
+	if state.has_rule(Mechanics.RITES) and not p.rites.is_empty():
+		parts.append("%d rite%s" % [p.rites.size(), "" if p.rites.size() == 1 else "s"])
+		tip.append("Rites: " + ", ".join(p.rites.map(func(id: String) -> String: return Rites.rite(id)["name"])))
+	var held: Array[String] = []
+	for t: int in state.sites:
+		if state.owners[t] == p.index:
+			held.append(HolySites.KIND_NAMES[state.sites[t]])
+	if not held.is_empty():
+		held.sort()
+		parts.append(", ".join(held))
+		tip.append("Holy sites held: " + ", ".join(held))
+	for t: int in state.wonders:
+		if state.owners[t] == p.index:
+			var w := Wonders.wonder(state.wonders[t])
+			parts.append("★ " + w["name"])
+			tip.append("%s: %s" % [w["name"], w["text"]])
+	return [" · ".join(parts), "
+".join(tip)]
 
 
 ## The rows, built for these players and gods.
@@ -150,6 +184,13 @@ func _build(state: MatchState) -> void:
 		row.reinforce = _stat(row.stats, "reinforce")
 		row.reserve = _stat(row.stats, "reserve")
 		row.favour = _stat(row.stats, "favour")
+		row.mythic = Label.new()
+		row.mythic.mouse_filter = Control.MOUSE_FILTER_PASS
+		row.mythic.add_theme_font_size_override("font_size", 12)
+		row.mythic.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row.mythic.modulate = Color(1, 1, 1, 0.8)
+		row.mythic.visible = false
+		col.add_child(row.mythic)
 		row.note = Label.new()
 		row.note.mouse_filter = Control.MOUSE_FILTER_PASS
 		row.note.add_theme_font_size_override("font_size", 12)

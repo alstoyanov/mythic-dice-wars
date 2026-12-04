@@ -87,8 +87,20 @@ MISTY_STYLES = ["mountains_karst", "mountains_volcanic"]  # mist around the pill
 # The campaigns (docs/art_prompts/10_campaigns.md): campaigns/<id>/map.jpg and scene.jpg.
 CAMPAIGNS = ["long_winter", "two_lands", "between_rivers", "ganga", "middle_kingdom", "jaguar_jungle", "crossroads",
              "great_ocean"]
+# The mythic mechanics (docs/art_prompts/11-15): per realm, or shared.
+REALMS = ["greek", "norse", "egyptian", "mesopotamian", "indian", "chinese", "mayan", "yoruba", "polynesian"]
+OMENS = ["clear", "blood_moon", "still_earth", "bountiful_year", "lean_year", "eclipse", "favourable_winds", "harvest_moon",
+         "comet"]
+RITE_BRANCHES = ["war", "hearth", "mysteries"]
 # Pictures that may not exist yet: made when they do, skipped quietly when not.
 OPTIONAL = {
+    **{f"sites/{r}.jpg": (f"sites/{r}/1.png", "pieces:5") for r in REALMS},
+    **{f"heroes/{r}.jpg": (f"heroes/{r}.jpg", "picture:768") for r in REALMS},
+    **{f"wonders/{r}.jpg": (f"wonders/{r}.png", "icon") for r in REALMS},
+    **{f"ages/{r}.jpg": (f"ages/{r}/1.png", "pieces:6") for r in REALMS},
+    **{f"omens/{o}.jpg": (f"omens/{o}.png", "icon") for o in OMENS},
+    **{f"forge/{r}.jpg": (f"forge/{r}/1.png", "pieces:2") for r in REALMS},
+    **{f"rites/{b}.jpg": (f"rites/{b}/1.png", "pieces:4") for b in RITE_BRANCHES},
     **{f"obstacles/{st}.jpg": (f"obstacles/{st}/1.png", "pieces:4" + (":mist" if st in MISTY_STYLES else ""))
        for st in OBSTACLE_STYLES},
     **{f"campaigns/{c}/{part}.jpg": (f"campaigns/{c}/{part}.jpg", "picture:1600") for c in CAMPAIGNS

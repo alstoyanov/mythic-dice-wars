@@ -12,7 +12,19 @@ const SIZES := {
 	"small": 18,
 	"medium": 28,
 	"large": 40,
+	"epic": 64,  # docs/MECHANICS.md §11; not online (ONLINE_SIZES), hidden by Mechanics.EPIC_AVAILABLE
 }
+## The sizes the online server knows.
+const ONLINE_SIZES: Array[String] = ["small", "medium", "large"]
+
+
+## The sizes offered in New War (Epic only while Mechanics.EPIC_AVAILABLE).
+static func offered_sizes() -> Array[String]:
+	var out: Array[String] = []
+	for k: String in SIZES:
+		if k != "epic" or Mechanics.EPIC_AVAILABLE:
+			out.append(k)
+	return out
 
 
 ## `territory_count`: how many territories; `aspect`: width / height of the island on screen

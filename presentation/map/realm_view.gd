@@ -57,6 +57,7 @@ var dice: PackedInt32Array = PackedInt32Array()
 var selected: int = -1
 var targets: Array[int] = []  ## highlighted (attack or miracle targets)
 var target_color: Color = Color(1.0, 0.85, 0.3)
+var aura: Array[int] = []  ## tinted softly: the lands a hovered Forge or Sanctuary serves
 var hover: int = -1
 var arrow: Vector2i = Vector2i(-1, -1)  ## an attack being fought: from, to
 var interactive: bool = true
@@ -71,6 +72,7 @@ var _front: Array = []
 var _jitter: Dictionary = {}  ## cell -> brightness variation
 var _seen: PackedByteArray = PackedByteArray()  ## per territory: 1 if the viewer sees it (refresh)
 var _capitals: Dictionary = {}  ## player -> territory with their pennant (the heart of their largest region)
+var _art: Dictionary = {}  ## path -> Texture2D or null: the mechanics' optional pictures (docs/art_prompts/11-15)
 var _effects: Array[Dictionary] = []  ## {t, sheet, age, life, size, rise}
 var _bounds: Rect2
 var _zoom: float = 1.0
@@ -203,6 +205,28 @@ func reset_view() -> void:
 	_zoom = 1.0
 	_pan = Vector2.ZERO
 	_update_transform()
+
+
+## Zooms to `zoom` (1 = the whole island) with territory `t` in the middle, as near as the edges allow.
+func focus(t: int, zoom: float) -> void:
+	if realm == null or t < 0 or t >= realm.count():
+		return
+	_zoom = clampf(zoom, 1.0, 4.0)
+	_pan = Vector2.ZERO
+	_update_transform()
+	_pan = size / 2.0 - territory_screen_pos(t)
+	_clamp_pan()
+	_update_transform()
+
+
+## Is the map zoomed in (not showing the whole island)?
+func is_zoomed() -> bool:
+	return _zoom > 1.001
+
+
+## Is territory `t` on screen now (with a margin)?
+func is_on_screen(t: int, margin: float = 24.0) -> bool:
+	return Rect2(Vector2.ZERO, size).grow(-margin).has_point(territory_screen_pos(t))
 
 
 # --- Geometry -----------------------------------------------------------------------------------
@@ -416,6 +440,8 @@ func _overlay(t: int) -> Color:
 		return Color(1, 1, 1, 0.3)
 	if targets.has(t):
 		return Color(target_color, 0.32)
+	if aura.has(t):
+		return Color(1.0, 0.9, 0.55, 0.2)
 	if t == hover and interactive:
 		return Color(1, 1, 1, 0.14)
 	return Color(1, 1, 1, 0)
@@ -670,6 +696,8 @@ func _build_marks() -> ArrayMesh:
 	var marked := {}
 	for t in targets:
 		marked[t] = true
+	for t in aura:
+		marked[t] = true
 	if hover >= 0 and interactive:
 		marked[hover] = true
 	if selected >= 0:
@@ -774,6 +802,145 @@ func _draw_stacks(ci: CanvasItem) -> void:
 	for c in counts:
 		_draw_count_text(ci, c[0], screen[c[0]], c[1], font)
 	_draw_wards(ci, scale)
+	_draw_mythic(ci, screen, w, font)
+
+
+# --- The mythic mechanics' marks (docs/MECHANICS.md) ----------------------------------------------
+
+const SITE_COLORS := {HolySites.TEMPLE: Color(0.85, 0.72, 0.35), HolySites.FORGE: Color(0.85, 0.42, 0.2),
+	HolySites.SANCTUARY: Color(0.4, 0.68, 0.9), HolySites.GATE: Color(0.62, 0.45, 0.85),
+	HolySites.ORACLE: Color(0.35, 0.8, 0.7)}
+const CHAMPION_COLORS := {Forge.HERO: Color(0.98, 0.8, 0.3), Forge.BRONZE: Color(0.8, 0.52, 0.25),
+	Forge.FURY: Color(0.85, 0.2, 0.2)}
+
+
+## A forged die's picture (docs/art_prompts/15): assets/forge/<pantheon>/1.png (bronze), 2.png (fury).
+static func forged_die_path(pantheon: String, kind: String) -> String:
+	return "res://assets/forge/%s/%d.png" % [pantheon, 1 if kind == Forge.BRONZE else 2]
+
+
+## The holy sites' and wonders' emblems on the ground in front of their stacks, and the champion dice's
+## badges beside them (a hero's with its level).
+func _draw_mythic(ci: CanvasItem, screen: Dictionary, w: float, font: Font) -> void:
+	if state.sites.is_empty() and state.wonders.is_empty() and state.champions.is_empty():
+		return
+	var r := clampf(w * 0.42, 6.0, 13.0)
+	for t: int in screen:
+		if not is_seen(t):
+			continue
+		var base: Vector2 = screen[t]
+		var foot := base + Vector2(0.0, w * 0.55 + r)
+		if state.wonders.has(t):
+			_draw_wonder(ci, state.wonders[t], foot, r * 1.15)
+			if state.sites.has(t):
+				foot.x -= r * 2.3
+		if state.sites.has(t):
+			_draw_site(ci, state.sites[t], foot, r)
+		var kind := state.champion_at(t)
+		if kind != "":
+			var at := base + Vector2(w * 0.9 + r * 0.6, w * 0.45)
+			var holder := state.players[owners[t]]
+			_draw_champion(ci, kind, at, r * 0.9, font, holder.hero_level, holder.pantheon)
+
+
+## A picture of the mechanics' art if it exists (cached), else null.
+func art(path: String) -> Texture2D:
+	if not _art.has(path):
+		_art[path] = load(path) if ResourceLoader.exists(path) else null
+	return _art[path]
+
+
+func _draw_site(ci: CanvasItem, kind: String, at: Vector2, r: float) -> void:
+	var tex := art("res://assets/sites/%s/%d.png" % [realm_id, HolySites.ART_ORDER.find(kind) + 1])
+	if tex != null:
+		var side := r * 2.6
+		ci.draw_texture_rect(tex, Rect2(at - Vector2(side, side) / 2.0, Vector2(side, side)), false)
+		return
+	var col: Color = SITE_COLORS.get(kind, Color.WHITE)
+	ci.draw_circle(at + Vector2(0.0, 1.5), r + 1.5, Color(0, 0, 0, 0.5))
+	ci.draw_circle(at, r + 1.0, col.darkened(0.5))
+	ci.draw_circle(at, r, col)
+	var ink := Color(1, 1, 1, 0.95)
+	var u := r * 0.55
+	match kind:
+		HolySites.TEMPLE:  # a pediment on three columns
+			ci.draw_colored_polygon(PackedVector2Array([at + Vector2(-u * 1.1, -u * 0.35), at + Vector2(0.0, -u * 1.05),
+				at + Vector2(u * 1.1, -u * 0.35)]), ink)
+			for x in [-0.75, 0.0, 0.75]:
+				ci.draw_line(at + Vector2(u * x, -u * 0.2), at + Vector2(u * x, u * 0.75), ink, maxf(1.2, u * 0.28))
+			ci.draw_line(at + Vector2(-u, u * 0.85), at + Vector2(u, u * 0.85), ink, maxf(1.0, u * 0.2))
+		HolySites.FORGE:  # an anvil
+			ci.draw_colored_polygon(PackedVector2Array([at + Vector2(-u * 1.1, -u * 0.5), at + Vector2(u * 1.0, -u * 0.5),
+				at + Vector2(u * 0.55, -u * 0.05), at + Vector2(u * 0.3, u * 0.1), at + Vector2(u * 0.45, u * 0.75),
+				at + Vector2(-u * 0.45, u * 0.75), at + Vector2(-u * 0.3, u * 0.1), at + Vector2(-u * 0.75, -u * 0.1)]), ink)
+		HolySites.SANCTUARY:  # a shield
+			ci.draw_colored_polygon(PackedVector2Array([at + Vector2(-u * 0.85, -u * 0.8), at + Vector2(u * 0.85, -u * 0.8),
+				at + Vector2(u * 0.8, u * 0.1), at + Vector2(0.0, u * 0.95), at + Vector2(-u * 0.8, u * 0.1)]), ink)
+		HolySites.GATE:  # an arch
+			ci.draw_arc(at + Vector2(0.0, -u * 0.1), u * 0.65, PI, TAU, 12, ink, maxf(1.2, u * 0.3))
+			ci.draw_line(at + Vector2(-u * 0.65, -u * 0.1), at + Vector2(-u * 0.65, u * 0.85), ink, maxf(1.2, u * 0.3))
+			ci.draw_line(at + Vector2(u * 0.65, -u * 0.1), at + Vector2(u * 0.65, u * 0.85), ink, maxf(1.2, u * 0.3))
+		HolySites.ORACLE:  # an eye
+			var lid := PackedVector2Array()
+			for i in 17:
+				var a := PI * i / 8.0
+				lid.append(at + Vector2(cos(a) * u * 1.05, sin(a) * u * 0.55))
+			ci.draw_colored_polygon(lid, ink)
+			ci.draw_circle(at, u * 0.42, col.darkened(0.55))
+
+
+## A wonder: its picture, or a gold eight-pointed star.
+func _draw_wonder(ci: CanvasItem, pantheon: String, at: Vector2, r: float) -> void:
+	var tex := art("res://assets/wonders/%s.png" % pantheon)
+	if tex != null:
+		var side := r * 2.6
+		ci.draw_texture_rect(tex, Rect2(at - Vector2(side, side) / 2.0, Vector2(side, side)), false)
+		return
+	var pts := PackedVector2Array()
+	for i in 16:
+		var a := -PI / 2.0 + PI * i / 8.0
+		var rr := r if i % 2 == 0 else r * 0.5
+		pts.append(at + Vector2(cos(a), sin(a)) * rr)
+	ci.draw_colored_polygon(_offset(pts, Vector2(0.0, 1.5)), Color(0, 0, 0, 0.5))
+	ci.draw_colored_polygon(pts, Color(1.0, 0.84, 0.35))
+	ci.draw_polyline(pts + PackedVector2Array([pts[0]]), Color(0.55, 0.38, 0.1), 1.2, true)
+	ci.draw_circle(at, r * 0.28, Color(1.0, 0.97, 0.8))
+
+
+## A champion die's badge: a hero's crown with its level, or a forged die's coloured tile.
+func _draw_champion(ci: CanvasItem, kind: String, at: Vector2, r: float, font: Font, level: int, pantheon: String) -> void:
+	var col: Color = CHAMPION_COLORS.get(kind, Color.WHITE)
+	var tex := art(forged_die_path(pantheon, kind)) if Forge.is_forged(kind) else null
+	if tex != null:
+		var side := r * 2.4
+		ci.draw_texture_rect(tex, Rect2(at - Vector2(side, side) / 2.0, Vector2(side, side)), false)
+		return
+	if kind == Forge.HERO:
+		ci.draw_circle(at + Vector2(0.0, 1.5), r + 1.5, Color(0, 0, 0, 0.5))
+		ci.draw_circle(at, r + 1.0, col.darkened(0.5))
+		ci.draw_circle(at, r, col)
+		var crown := PackedVector2Array([at + Vector2(-r * 0.95, -r * 0.9), at + Vector2(-r * 0.5, -r * 1.55),
+			at + Vector2(-r * 0.2, -r * 1.05), at + Vector2(0.0, -r * 1.7), at + Vector2(r * 0.2, -r * 1.05),
+			at + Vector2(r * 0.5, -r * 1.55), at + Vector2(r * 0.95, -r * 0.9)])
+		ci.draw_colored_polygon(crown, col)
+		ci.draw_polyline(crown, col.darkened(0.5), 1.0, true)
+		var text := str(level)
+		var fs := int(r * 1.5)
+		var sz := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+		ci.draw_string(font, at + Vector2(-sz.x / 2.0, fs * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.25, 0.15, 0.05))
+		return
+	var box := Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0)
+	ci.draw_rect(Rect2(box.position + Vector2(0.0, 1.5), box.size), Color(0, 0, 0, 0.5))
+	ci.draw_rect(box.grow(1.0), col.darkened(0.5))
+	ci.draw_rect(box, col)
+	var pip := Color(1, 1, 1, 0.95)
+	if kind == Forge.BRONZE:  # bronze: a steady three
+		for k in [-1, 0, 1]:
+			ci.draw_circle(at + Vector2(k, k) * r * 0.5, r * 0.18, pip)
+	else:  # fury: all or nothing
+		ci.draw_colored_polygon(PackedVector2Array([at + Vector2(-r * 0.15, -r * 0.8), at + Vector2(r * 0.45, -r * 0.1),
+			at + Vector2(r * 0.05, -r * 0.05), at + Vector2(r * 0.25, r * 0.8), at + Vector2(-r * 0.45, 0.05 * r),
+			at + Vector2(-r * 0.05, 0.0)]), pip)
 
 
 ## A small pennant in the player's colour on the heart of their largest region.

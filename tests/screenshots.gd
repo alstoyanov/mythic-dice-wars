@@ -3,6 +3,7 @@ extends Node
 ##   godot --path . res://tests/screenshots.tscn -- --out=<folder> [--size=1280x800] [--pantheon=norse] [--grid=hex] [--fog=on|off]
 ##     [--screens=new_war,god_book] (only these; a list without game_screen skips the war's pictures) [--players=8]
 ##     [--campaign=long_winter[:<battle 1-6>]] (the campaign screen shows it, the war is its battle)
+##     [--rules=classic|mythic|sites,heroes,...] (the war's mythic mechanics) [--map=small|medium|large|epic]
 ## Also a smoke test: a script error on any screen shows in the output.
 
 const SCREENS := ["splash", "main_menu", "new_war", "god_select", "god_book", "account", "settings", "help", "campaigns",
@@ -42,10 +43,19 @@ func _run() -> void:
 		elif arg.begins_with("--pantheon="):
 			GameSettings.ensure_loaded()
 			GameSettings.set_pantheon(arg.get_slice("=", 1))
+		elif arg.begins_with("--rules="):
+			GameSettings.ensure_loaded()
+			var rules := arg.get_slice("=", 1)
+			GameSettings.rules_preset = rules if Mechanics.PRESETS.has(rules) else "custom"
+			GameSettings.custom_rules = Array(rules.split(",")) if not Mechanics.PRESETS.has(rules) else []
+		elif arg.begins_with("--map="):
+			GameSettings.ensure_loaded()
+			GameSettings.map_size = arg.get_slice("=", 1)
 	DirAccess.make_dir_recursive_absolute(out)
 	GameSettings.ensure_loaded()
 	GameSettings.battle_hold = 1  # results shown for a moment, never waiting (except below)
 	GameSettings.awakening = "start"  # both gods awake, so their bonuses show in the battles
+	GameSettings.show_tips = false  # no pages over the war (and nothing saved to the settings); one is shown below
 	get_window().min_size = Vector2i.ZERO  # phone sizes are smaller than a computer's window may be
 	root.size = win_size
 	DisplayServer.window_set_size(win_size)
@@ -158,6 +168,19 @@ func _run() -> void:
 			view.play_fx("dust", some[2], 3.0, 60.0, 10.0)
 			await get_tree().create_timer(0.5).timeout
 			_save(out, "game_fx" + suffix)
+			view.reset_view()
+		# The mythic mechanics' pages: the rites, a forged die's choice, a tip.
+		if not game._over and state.has_rule(Mechanics.RITES):
+			game._show_rites()
+			await get_tree().create_timer(0.6).timeout
+			_save(out, "game_rites" + suffix)
+			game.go_back()
+		if not game._over and not state.rules.is_empty():
+			var id: String = state.rules.keys()[0]
+			game.add_child(TipOverlay.new(Mechanics.NAMES[id], Mechanics.TEXT[id]))
+			await get_tree().create_timer(0.6).timeout
+			_save(out, "game_tip" + suffix)
+			game.go_back()
 	get_tree().quit()
 
 

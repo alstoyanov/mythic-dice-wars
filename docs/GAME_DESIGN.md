@@ -556,7 +556,7 @@ All strings go through `tr()` (as in Chasm of Knights). Planned first languages:
 
 | Mode | Description | Status |
 |---|---|---|
-| **Skirmish (New War)** | Free choice of pantheon, gods and options vs. 1–7 computer rivals. | [POC] |
+| **Skirmish (New War)** | Free choice of pantheon, gods and options vs. 1–7 computer rivals. **Rules:** Classic, Mythic (every mythic mechanic) or Custom (any of them): holy sites, omens, heroes, rites, ages of the war, forged dice and wonders, and an Epic realm size; see [MECHANICS.md](MECHANICS.md). | [POC] |
 | **Quick War** | One tap: last choices, new map. | [POC] |
 | **Hotseat** | 2–8 humans (and computers) on one device. A "pass the device" screen hides nothing (no fog), but it marks whose turn it is. | [MVP] |
 | **Daily Omen** | A seeded map + fixed gods per day, with a score (rounds to victory, territories lost). Shareable result line. | [MVP] |
@@ -569,6 +569,9 @@ All strings go through `tr()` (as in Chasm of Knights). Planned first languages:
 ---
 
 ## 12. Balance
+
+The mythic mechanics have their own measurement and targets: [MECHANICS.md](MECHANICS.md) §14, results in
+[mechanics_balance.md](mechanics_balance.md).
 
 ### 12.1 Method
 `tests/sim_test.gd` plays whole wars between computer players with random pantheons, gods and levels (2–8 players, all sizes, both awakening options). It checks rule invariants (dice always 1..cap, maps connected, every war finishes) and prints each god's **win rate relative to a fair share** (1.00 = average).

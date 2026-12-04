@@ -13,8 +13,10 @@ break the land into regions joined by a few passes. This document is the design.
 - **Boards with a shape**: choke points, passes and river crossings make places worth fighting over, where a
   random board has none. The board is the same every time a battle is played, so it can be learned.
 - **Every realm in its own land**: the Norse campaign is fought among snowy mountains, the Egyptian along the Nile.
-- **No new rules to learn**: an obstacle only means "these two lands do not touch". The gods and the rules are
-  the same as in any war, so the balance work (§12 of GAME_DESIGN) still holds.
+- **One new rule at a time**: an obstacle only means "these two lands do not touch". From the second campaign on,
+  each campaign brings in one mythic mechanic and keeps the ones before (holy sites, omens, heroes, rites, ages,
+  forged dice, wonders; the finale on an Epic board): [MECHANICS.md](MECHANICS.md) §12. A mechanic switched off for
+  the whole game is simply left out.
 
 ## 2. The chain
 
