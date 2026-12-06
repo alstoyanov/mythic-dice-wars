@@ -43,9 +43,12 @@ func _ready() -> void:
 		Ui.on_resize(shade, func() -> void: shade.offset_bottom = Ui.usable_size().y * 0.3)
 		var box := VBoxContainer.new()
 		box.set_anchors_preset(Control.PRESET_TOP_WIDE)
-		box.offset_top = Ui.usable_size().y * 0.04 + Ui.safe_margins().y
 		box.add_theme_constant_override("separation", 0)
 		add_child(box)
+		# Upright, the tall key art leaves only a strip of sky above the gods: the title keeps close to the top.
+		Ui.on_resize(box, func() -> void:
+			var room := Ui.usable_size()
+			box.offset_top = room.y * (0.015 if room.y > room.x else 0.04) + Ui.safe_margins().y)
 		box.add_child(title)
 		box.add_child(sub)
 		for l in [title, sub]:
@@ -66,8 +69,12 @@ func _ready() -> void:
 		sub.grow_horizontal = Control.GROW_DIRECTION_BOTH
 		sub.offset_top = 56.0
 		add_child(sub)
-	Ui.scaled_font(title, 64)
-	Ui.scaled_font(sub, 22)
+	# As large as the window allows, but never wider than the screen (a phone held upright).
+	Ui.on_resize(title, func() -> void:
+		var k := UiTheme.ui_scale()
+		var width := Ui.usable_size().x - 32.0
+		Ui.fit_font(title, roundi(64 * k), width, 22)
+		Ui.fit_font(sub, roundi(22 * k), width, 12))
 	var timer := create_tween()
 	timer.tween_interval(DURATION)
 	timer.tween_callback(_leave)
