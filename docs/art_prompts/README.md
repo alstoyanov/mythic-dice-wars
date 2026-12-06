@@ -13,7 +13,7 @@ the campaigns' obstacles (mountains, forests) can take painted pieces, as they a
 | [04_hud_icons.md](04_hud_icons.md) | war-screen icons | 12 |
 | [05_effects.md](05_effects.md) | effect sprite sheets | 5 |
 | [06_key_art.md](06_key_art.md) | key art, app icon, logo: pictures done, the logo still to make | 3 |
-| [07_music.md](07_music.md) | menu and war music per pantheon, stings (Suno) | 14 tracks |
+| [07_music.md](07_music.md) | one menu theme, a war loop per pantheon, victory and defeat stings (Suno) | 12 tracks |
 | [08_sound_effects.md](08_sound_effects.md) | sound effects, awakening voices | 21 |
 | [09_obstacles.md](09_obstacles.md) | painted mountains and forests for the campaign maps | 9 |
 | [10_campaigns.md](10_campaigns.md) | a painted map and a story picture per campaign | 16 |

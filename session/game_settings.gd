@@ -9,6 +9,8 @@ const ANIM_NAMES := ["Normal", "Fast", "Very fast"]
 static var _loaded := false
 static var sfx_enabled: bool = true
 static var sfx_volume: float = 0.8  ## 0..1
+static var music_enabled: bool = true
+static var music_volume: float = 0.6  ## 0..1
 static var fullscreen: bool = false  ## Window mode; applied by the AppWindow autoload.
 static var anim_speed: int = 0  ## index into ANIM_SPEEDS (the computer's turns always run at least Fast)
 static var show_counts: bool = true  ## a number beside every stack of dice
@@ -62,6 +64,8 @@ static func ensure_loaded() -> void:
 		return
 	sfx_enabled = bool(cfg.get_value("audio", "sfx_enabled", sfx_enabled))
 	sfx_volume = clampf(float(cfg.get_value("audio", "sfx_volume", sfx_volume)), 0.0, 1.0)
+	music_enabled = bool(cfg.get_value("audio", "music_enabled", music_enabled))
+	music_volume = clampf(float(cfg.get_value("audio", "music_volume", music_volume)), 0.0, 1.0)
 	fullscreen = bool(cfg.get_value("display", "fullscreen", fullscreen))
 	anim_speed = clampi(int(cfg.get_value("display", "anim_speed", anim_speed)), 0, ANIM_SPEEDS.size() - 1)
 	show_counts = bool(cfg.get_value("display", "show_counts", show_counts))
@@ -146,6 +150,8 @@ static func save() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("audio", "sfx_enabled", sfx_enabled)
 	cfg.set_value("audio", "sfx_volume", sfx_volume)
+	cfg.set_value("audio", "music_enabled", music_enabled)
+	cfg.set_value("audio", "music_volume", music_volume)
 	cfg.set_value("display", "fullscreen", fullscreen)
 	cfg.set_value("display", "anim_speed", anim_speed)
 	cfg.set_value("display", "show_counts", show_counts)

@@ -6,25 +6,22 @@ func _ready() -> void:
 	var col := Ui.centered_column(self, 12)
 	Ui.title(col, "Settings")
 
-	var sound := CheckButton.new()
-	sound.text = "Sound effects"
-	sound.button_pressed = GameSettings.sfx_enabled
-	sound.toggled.connect(func(on: bool) -> void:
-		GameSettings.sfx_enabled = on
-		Sound.apply()
-		Sound.play("toggle"))
-	col.add_child(sound)
-
-	var volume := HSlider.new()
-	volume.min_value = 0.0
-	volume.max_value = 1.0
-	volume.step = 0.05
-	volume.value = GameSettings.sfx_volume
-	volume.custom_minimum_size = Vector2(260, 24)
-	volume.value_changed.connect(func(v: float) -> void:
-		GameSettings.sfx_volume = v
-		Sound.apply())
-	col.add_child(volume)
+	_audio_row(col, "Sound effects", GameSettings.sfx_enabled, GameSettings.sfx_volume,
+		func(on: bool) -> void:
+			GameSettings.sfx_enabled = on
+			Sound.apply()
+			Sound.play("toggle"),
+		func(v: float) -> void:
+			GameSettings.sfx_volume = v
+			Sound.apply())
+	_audio_row(col, "Music", GameSettings.music_enabled, GameSettings.music_volume,
+		func(on: bool) -> void:
+			GameSettings.music_enabled = on
+			Music.apply()
+			Sound.play("toggle"),
+		func(v: float) -> void:
+			GameSettings.music_volume = v
+			Music.apply())
 
 	var counts := CheckButton.new()
 	counts.text = "Show the number of dice on every territory"
@@ -105,3 +102,30 @@ func _ready() -> void:
 	var holder := CenterContainer.new()
 	holder.add_child(back)
 	col.add_child(holder)
+
+
+## A switch and its volume slider on one line; the slider is greyed while the switch is off.
+func _audio_row(col: Control, text: String, on: bool, volume: float, toggled: Callable, changed: Callable) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	col.add_child(row)
+	var check := CheckButton.new()
+	check.text = text
+	check.button_pressed = on
+	check.custom_minimum_size.x = 185 if Ui.is_narrow() else 215  # both sliders start at the same place
+	row.add_child(check)
+	var slider := HSlider.new()
+	slider.min_value = 0.0
+	slider.max_value = 1.0
+	slider.step = 0.05
+	slider.value = volume
+	slider.custom_minimum_size = Vector2(110 if Ui.is_narrow() else 200, 24)
+	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	slider.editable = on
+	slider.modulate.a = 1.0 if on else 0.45
+	slider.value_changed.connect(changed)
+	row.add_child(slider)
+	check.toggled.connect(func(now: bool) -> void:
+		slider.editable = now
+		slider.modulate.a = 1.0 if now else 0.45
+		toggled.call(now))

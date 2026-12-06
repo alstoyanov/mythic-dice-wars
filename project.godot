@@ -24,6 +24,7 @@ config/windows_native_icon="res://assets/branding/icon.ico"
 
 AppWindow="*res://presentation/app_window.gd"
 Sound="*res://presentation/sound.gd"
+Music="*res://presentation/music.gd"
 Online="*res://session/online.gd"
 
 [display]
