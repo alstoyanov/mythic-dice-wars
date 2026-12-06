@@ -23,6 +23,7 @@ the campaigns' obstacles (mountains, forests) can take painted pieces, as they a
 | [14_ages_omens.md](14_ages_omens.md) | the ages, flood and end of each realm (a row of six); the nine omens | 18 |
 | [15_forged_dice_rites.md](15_forged_dice_rites.md) | the bronze and fury dice of each pantheon; the rites' icons | 12 |
 | [16_buildings.md](16_buildings.md) | the Temple, the Oracle and the wonder as buildings on the map, one picture of three per realm | 9 |
+| [17_main_menu.md](17_main_menu.md) | the main menu's icons: New War, Quick War, Online War, the campaigns (still to make) | 4 |
 
 Files 11–16 are the art of the mythic mechanics (docs/MECHANICS.md §16): **all made and in the game**. The sources
 are in `holy_sites/`, `heroes/`, `wonders/`, `ages_omens/`, `forged_dice_rites/` and `buildings/` under the art folder

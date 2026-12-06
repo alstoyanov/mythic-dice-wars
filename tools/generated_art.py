@@ -99,6 +99,8 @@ OPTIONAL = {
        for st in OBSTACLE_STYLES},
     **{f"campaigns/{c}/{part}.jpg": (f"campaigns/{c}/{part}.jpg", "picture:1600") for c in CAMPAIGNS
        for part in ("map", "scene")},
+    # 17: the main menu's icons (docs/art_prompts/17_main_menu.md)
+    **{f"main_menu/{n}.jpg": (f"ui/menu/{n}.png", "icon") for n in ("new_war", "quick_war", "online_war", "campaign")},
 }
 
 # The mythic mechanics' art (docs/art_prompts/11-15), sorted into one folder per prompt file under the source root.
