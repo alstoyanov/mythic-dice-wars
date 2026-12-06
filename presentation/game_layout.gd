@@ -25,6 +25,7 @@ var _side: Control
 var _side_wanted: bool
 var _sideways := -1  # -1 until first arranged, then 0 or 1
 var _spacer: Control  ## sideways: fills the column when the side panel is not shown
+var _texts: Array = []  ## [label, lines on a wide screen, lines on a narrow one], see add_text
 
 
 func _init(board: Control, side_panel: Control = null, side_wanted: bool = false) -> void:
@@ -61,15 +62,33 @@ func _ready() -> void:
 	Ui.on_resize(self, _arrange)
 
 
-## A label for `info` that wraps when the line is too long for the screen.
-func add_text(font_size: int, alpha: float = 1.0) -> Label:
+## A label for `info` that wraps when the line is too long for the screen. It always takes `lines` lines
+## (`narrow_lines` on a narrow screen or in the sideways column), however long its text, cut short with "…"
+## past them: the bar keeps its height, and the board its size, as the texts change.
+func add_text(font_size: int, alpha: float = 1.0, lines: int = 1, narrow_lines: int = 2) -> Label:
 	var l := Label.new()
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	l.add_theme_font_size_override("font_size", font_size)
 	l.modulate = Color(1, 1, 1, alpha)
 	info.add_child(l)
+	_texts.append([l, lines, narrow_lines])
+	_reserve_lines()
 	return l
+
+
+## Gives every text its fixed number of lines for the screen's shape.
+func _reserve_lines() -> void:
+	var narrow := Ui.is_narrow() or Ui.is_sideways()
+	for t: Array in _texts:
+		var l: Label = t[0]
+		var n: int = t[2] if narrow else t[1]
+		var fs := l.get_theme_font_size("font_size")
+		var line := l.get_theme_font("font").get_height(fs) + l.get_theme_constant("line_spacing")
+		l.max_lines_visible = n
+		l.custom_minimum_size.y = ceilf(line * n)
 
 
 func add_button(text: String, on_press: Callable) -> Button:
@@ -119,6 +138,7 @@ func _arrange() -> void:
 	if sideways != _sideways:
 		_sideways = sideways
 		_rebuild(sideways == 1, room)
+	_reserve_lines()
 	if _side != null:
 		_side.visible = side_panel_shown()
 		if _spacer != null:

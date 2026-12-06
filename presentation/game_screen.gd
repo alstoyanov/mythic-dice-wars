@@ -47,7 +47,7 @@ var _miracle := ""  ## the god whose miracle is being aimed, "" when none
 var _forging := ""  ## the forged die being placed ("bronze", "fury"), "" when none
 var _marching := false  ## the hero's march being aimed
 var _building := false  ## the sacred ground to build on being chosen
-var _mythic_line: Label  ## the age, the calendar, the omen, the hero (wars with mythic mechanics)
+var _gods_text := ""  ## the gods line without what changes during the war (the Oracle's sight)
 var _build_button: ActionButton
 var _rites_button: ActionButton
 var _forge_button: ActionButton
@@ -202,21 +202,21 @@ func _build_ui() -> void:
 	_layout = GameLayout.new(board, _players, true)
 	add_child(_layout)
 	_status = _layout.add_text(17)
+	_status.text = " "
 	_gods_line = _layout.add_text(13, 0.8)
-	if not state.rules.is_empty():
-		_mythic_line = _layout.add_text(13, 0.85)
 	_epic = state.map.count() > MapGenerator.SIZES["large"]
 	if online != null:
-		_clock = _layout.add_text(13, 0.9)
+		_clock = _layout.add_text(13, 0.9, 1, 1)
 	_battle = BattlePanel.new()  # over the whole screen, above the layout
 	add_child(_battle)
 	Looks.warm_towers(state.players.map(func(p: MatchState.PlayerState) -> String: return p.pantheon))
 	var me := state.players[human]
 	if me.primary != "" and me.secondary != "":
-		_gods_line.text = "%s — %s   ·   %s — %s" % [GodCatalog.god(me.primary)["name"], GodCatalog.god(me.primary)["boon_name"],
+		_gods_text = "%s — %s   ·   %s — %s" % [GodCatalog.god(me.primary)["name"], GodCatalog.god(me.primary)["boon_name"],
 			GodCatalog.god(me.secondary)["name"], GodCatalog.god(me.secondary)["boon_name"]]
 	else:
-		_gods_line.text = "Classic war: dice and land, no gods"
+		_gods_text = "Classic war: dice and land, no gods"
+	_gods_line.text = _gods_text
 
 	# The buttons, as pictures in groups: the miracles; building, the rites, the forge and the hero; the views; then
 	# End turn. Leave is in the top bar's left corner, the age and the omen in its right one.
@@ -1195,9 +1195,8 @@ func _update_hud() -> void:
 		_hero_button.set_badge("–" if down else str(me.hero_level))
 		_hero_button.set_enabled(mine and not (state.current == human and state.march_block_reason() != ""))
 	_update_chips()
-	if _mythic_line != null:
-		_mythic_line.text = _mythic_text()
-		_mythic_line.visible = _mythic_line.text != ""
+	var mythic := _mythic_text()  # (on the gods line: a line of its own would change the bar's height)
+	_gods_line.text = _gods_text if mythic == "" else "%s  ·  %s" % [_gods_text, mythic]
 	if _world != null:
 		if _world.visible:
 			_world.refresh()

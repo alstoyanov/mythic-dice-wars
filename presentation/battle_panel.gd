@@ -23,6 +23,12 @@ const NOTE := Color(0.8, 0.88, 1.0)
 const GOLD := Color(1.0, 0.86, 0.35)
 const MARGIN := 24.0
 const CHIP := 34.0  ## a bonus's emblem in the breakdown
+## The room kept under every tower for its breakdown, the same whatever was rolled, so both towers (and every
+## battle's) are the same size: the dice line, this many bonuses and this many notes. A longer breakdown is
+## drawn smaller to fit it (down to BREAKDOWN_MIN of its size).
+const BREAKDOWN_CHIPS := 3
+const BREAKDOWN_NOTES := 1
+const BREAKDOWN_MIN := 0.6
 
 var waiting := false  ## showing a result until Continue is pressed
 
@@ -78,6 +84,7 @@ func play(result: Dictionary, state: MatchState, speed: float) -> void:
 	var totals: Array[Label] = []
 	var breakdowns: Array[VBoxContainer] = []
 	var side_nodes: Array[Control] = []
+	var fits: Array[float] = []  ## how much smaller each side's breakdown is drawn to fit its room
 	var big := 1.0 if not tall else 0.8  # text size
 	for i in 2:
 		var player := state.players[sides[i][0]]
@@ -118,8 +125,11 @@ func play(result: Dictionary, state: MatchState, speed: float) -> void:
 		total.custom_minimum_size.x = 70 * big
 		head.add_child(total)
 		totals.append(total)
-		# The arena (tower, tray, dice), as big as the half allows after the header and the breakdown.
-		var text_h: float = (22.0 * big) * (1 + sides[i][5].size()) + (CHIP * big + 4.0) * sides[i][3].size() + 10.0
+		# The arena (tower, tray, dice), as big as the half allows after the header and the room kept for the
+		# breakdown: the same for both sides, whatever their bonuses.
+		var text_h := _breakdown_height(BREAKDOWN_NOTES, BREAKDOWN_CHIPS, big)
+		var needed := _breakdown_height(sides[i][5].size(), sides[i][3].size(), big)
+		fits.append(clampf(text_h / needed, BREAKDOWN_MIN, 1.0))
 		var avail := Vector2(half.size.x * 0.92, half.size.y - head.size.y - text_h)
 		var art := Looks.tower(player.pantheon)
 		var k := clampf(minf(avail.x / ARENA.x, avail.y / ARENA.y), 0.5, 3.2)
@@ -233,7 +243,7 @@ func play(result: Dictionary, state: MatchState, speed: float) -> void:
 		var notes: Array = sides[i][5].duplicate()
 		if not rerolled.has(true):  # say so when a reroll rule had nothing to do
 			notes = notes.map(func(n: String) -> String: return n + " (no 1s this time)" if n.ends_with("1s rolled again") else n)
-		chips[i] = _fill_breakdown(breakdowns[i], sides[i][1], sides[i][3], notes, big, state, state.players[sides[i][0]])
+		chips[i] = _fill_breakdown(breakdowns[i], sides[i][1], sides[i][3], notes, big * fits[i], state, state.players[sides[i][0]])
 		running[i] = _sum_rolls(sides[i][1])
 		totals[i].text = str(running[i])
 	# The bonuses count into the totals one by one, each with its emblem: the gods', the holy sites', the
@@ -301,6 +311,11 @@ func hide_panel(speed: float) -> void:
 	await tw.finished
 	visible = false
 	modulate.a = 1.0
+
+
+## The height of a breakdown of `notes` notes and `chips` bonuses (with the dice line), at text size `big`.
+static func _breakdown_height(notes: int, chips: int, big: float) -> float:
+	return (22.0 * big) * (1 + notes) + (CHIP * big + 4.0) * chips + 10.0
 
 
 ## Where a side's total comes from: the dice, then each bonus or penalty as a chip (its emblem, its value,
