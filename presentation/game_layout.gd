@@ -14,6 +14,10 @@ const SIDE_PANEL_MIN_WIDTH := 700.0
 
 var info: VBoxContainer
 var buttons: HFlowContainer
+## The top bar's corners, either side of the texts (the war: Leave on the left, the age and the omen on
+## the right).
+var corner_left: HBoxContainer
+var corner_right: HBoxContainer
 
 var _bar: PanelContainer
 var _board: Control
@@ -32,8 +36,21 @@ func _init(board: Control, side_panel: Control = null, side_wanted: bool = false
 	_side_wanted = side_wanted
 	_bar = PanelContainer.new()
 	_bar.theme_type_variation = "TopBar"
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	_bar.add_child(row)
+	corner_left = HBoxContainer.new()
+	corner_left.alignment = BoxContainer.ALIGNMENT_BEGIN
+	corner_left.size_flags_vertical = Control.SIZE_SHRINK_CENTER  # its buttons stay square when the texts take lines
+	row.add_child(corner_left)
 	info = VBoxContainer.new()
-	_bar.add_child(info)
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(info)
+	corner_right = HBoxContainer.new()
+	corner_right.alignment = BoxContainer.ALIGNMENT_END
+	corner_right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(corner_right)
 	buttons = HFlowContainer.new()
 	buttons.alignment = FlowContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("h_separation", 8)
@@ -63,6 +80,33 @@ func add_button(text: String, on_press: Callable) -> Button:
 	Ui.hover_effect(b)
 	buttons.add_child(b)
 	return b
+
+
+## A group of buttons that belong together (a framed row in `buttons`).
+func add_group() -> HBoxContainer:
+	var frame := PanelContainer.new()
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0, 0, 0, 0.28)
+	box.border_color = Color(1, 1, 1, 0.1)
+	box.set_border_width_all(1)
+	box.set_corner_radius_all(10)
+	for side in [SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM]:
+		box.set_content_margin(side, 4.0)
+	frame.add_theme_stylebox_override("panel", box)
+	buttons.add_child(frame)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	frame.add_child(row)
+	return row
+
+
+## Keeps the texts centred: both corners as wide as the wider one.
+func balance_corners() -> void:
+	corner_left.custom_minimum_size.x = 0.0
+	corner_right.custom_minimum_size.x = 0.0
+	var w := maxf(corner_left.get_combined_minimum_size().x, corner_right.get_combined_minimum_size().x)
+	corner_left.custom_minimum_size.x = w
+	corner_right.custom_minimum_size.x = w
 
 
 func _arrange() -> void:

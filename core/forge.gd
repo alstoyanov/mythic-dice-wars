@@ -9,7 +9,6 @@ const HERO := "hero"  ## the hero's champion die (a d6; its level is a bonus, se
 
 const KINDS: Array[String] = [BRONZE, FURY]
 const COST := 3
-const COST_WITH_FORGE := 2  ## while holding a Forge site
 
 ## The faces of each forged die.
 const FACES := {

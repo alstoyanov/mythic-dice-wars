@@ -33,17 +33,26 @@ var _gods_line: Label
 var _clock: Label  ## online: the time left in the player's turn
 var _banner: Label
 var _banner_icon: TextureRect
+var _banner_sub: Label  ## under the banner's emblem: what an age or omen does
+var _world: WorldPanel  ## the age, the calendar and the omen, opened from their chips over the map
+var _age_chip: ActionButton  ## the top bar's right corner: the age (the round in its corner)
+var _omen_chip: ActionButton  ## and this round's omen
+var _miracle_group: HBoxContainer
+var _card: TerritoryCard  ## what stands on the hovered or selected territory, over the map's corner
+var _board: Control  ## the map's area (the banner and, on a phone, the world panel lie over it)
 var _end_turn: Button
 var _miracle_buttons: Dictionary = {}  ## god id -> Button
 var _busy := false
 var _miracle := ""  ## the god whose miracle is being aimed, "" when none
 var _forging := ""  ## the forged die being placed ("bronze", "fury"), "" when none
 var _marching := false  ## the hero's march being aimed
+var _building := false  ## the sacred ground to build on being chosen
 var _mythic_line: Label  ## the age, the calendar, the omen, the hero (wars with mythic mechanics)
-var _rites_button: Button
-var _forge_button: Button
-var _hero_button: Button
-var _recenter: Button
+var _build_button: ActionButton
+var _rites_button: ActionButton
+var _forge_button: ActionButton
+var _hero_button: ActionButton
+var _recenter: ActionButton
 var _epic := false  ## a realm larger than the screen shows: the camera follows the player
 var _tips: Array[String] = []  ## mechanics still to explain, one page after another
 var _over := false
@@ -64,7 +73,9 @@ func _ready() -> void:
 	_new_match()
 	_build_ui()
 	_view.viewer = human  # under fog of war the map and the player list show what the player sees
+	_card.viewer = human
 	_players.viewer = human
+	_view.me = human  # the player's own lands are outlined
 	_view.setup(state, Looks.current()["terrain"], Looks.current_id())
 	_update_hud()
 	if _epic:
@@ -131,6 +142,7 @@ func _pick_god(pantheon: String, role: String, used: Dictionary) -> String:
 func _build_ui() -> void:
 	var board := Control.new()
 	board.clip_contents = true
+	_board = board
 	_view = RealmView.new()
 	_view.set_anchors_preset(Control.PRESET_FULL_RECT)
 	board.add_child(_view)
@@ -155,7 +167,27 @@ func _build_ui() -> void:
 	_banner_icon.size = Vector2(72, 72)
 	_banner_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_banner.add_child(_banner_icon)
+	_banner_sub = Label.new()
+	_banner_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner_sub.add_theme_font_size_override("font_size", 20)
+	_banner_sub.add_theme_color_override("font_color", Color(1.0, 0.92, 0.7))
+	_banner_sub.add_theme_color_override("font_outline_color", Color.BLACK)
+	_banner_sub.add_theme_constant_override("outline_size", 6)
+	_banner_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var plate := StyleBoxFlat.new()  # a dark plate, so the line reads over any ground
+	plate.bg_color = Color(0.03, 0.02, 0.02, 0.72)
+	plate.set_corner_radius_all(8)
+	plate.content_margin_left = 14.0
+	plate.content_margin_right = 14.0
+	plate.content_margin_top = 4.0
+	plate.content_margin_bottom = 6.0
+	_banner_sub.add_theme_stylebox_override("normal", plate)
+	_banner.add_child(_banner_sub)
+	if state.age >= 0 or state.has_rule(Mechanics.OMENS):
+		_world = WorldPanel.new(state)
 
+	_card = TerritoryCard.new()
+	board.add_child(_card)
 	_end = EndOverlay.new()
 	board.add_child(_end)
 
@@ -176,34 +208,64 @@ func _build_ui() -> void:
 	_gods_line.text = "%s — %s   ·   %s — %s" % [GodCatalog.god(me.primary)["name"], GodCatalog.god(me.primary)["boon_name"],
 		GodCatalog.god(me.secondary)["name"], GodCatalog.god(me.secondary)["boon_name"]]
 
+	# The buttons, as pictures in groups: the miracles; building, the rites, the forge and the hero; the views; then
+	# End turn. Leave is in the top bar's left corner, the age and the omen in its right one.
+	_miracle_group = _layout.add_group()
 	for god_id in [me.primary, me.secondary]:
 		if not GodCatalog.god(god_id).get("boon", {}).get("miracle", {}).is_empty():
 			_add_miracle_button(god_id)
-	if state.has_rule(Mechanics.RITES):
-		_rites_button = _layout.add_button("Rites", _show_rites)
-		_rites_button.tooltip_text = "The rites: permanent powers bought with favour"
-	if state.has_rule(Mechanics.FORGE):
-		_forge_button = _layout.add_button("Forge", _on_forge)
-		_forge_button.tooltip_text = "Forge a champion die onto one of your stacks"
-	if state.has_rule(Mechanics.HEROES):
-		_hero_button = _layout.add_button("Hero", _on_march)
-		var portrait := Heroes.portrait_path(me.pantheon)
-		if ResourceLoader.exists(portrait):
-			_hero_button.icon = load(portrait)
-			_hero_button.expand_icon = true
-			_hero_button.add_theme_constant_override("icon_max_width", 26)
-		_hero_button.tooltip_text = "%s takes command of a neighbouring stack (once a turn)" % Heroes.hero_name(me.pantheon)
+	if state.has_rule(Mechanics.SITES) or state.has_rule(Mechanics.RITES) or state.has_rule(Mechanics.FORGE) \
+			or state.has_rule(Mechanics.HEROES):
+		var myth := _layout.add_group()
+		if state.has_rule(Mechanics.SITES):
+			_build_button = _action(myth, "Build: raise a Temple on a sacred ground of yours (+%d reinforcement dice every turn). The number: its cost in favour." % HolySites.TEMPLE_REINFORCE,
+				_on_build, TerritoryCard.site_art(state.look, HolySites.TEMPLE))
+		if state.has_rule(Mechanics.RITES):
+			_rites_button = _action(myth, "Rites: permanent powers bought with favour", _show_rites, Looks.icon("favour"))
+		if state.has_rule(Mechanics.FORGE):
+			_forge_button = _action(myth, "Forge: put a champion die on one of your stacks (the number: its cost in favour)",
+				_on_forge, load(RealmView.forged_die_path(me.pantheon, Forge.BRONZE)) if ResourceLoader.exists(RealmView.forged_die_path(me.pantheon, Forge.BRONZE)) else null)
+		if state.has_rule(Mechanics.HEROES):
+			_hero_button = _action(myth, "%s %s takes command of a neighbouring stack (once a turn; the number: the level)" % [
+				Heroes.hero_name(me.pantheon), Heroes.hero(me.pantheon).get("title", "")], _on_march, RealmView.hero_token(me.pantheon))
+	var views := _layout.add_group()
 	# On a phone the player list does not fit beside the board: it opens full-screen instead.
-	var players := _layout.add_button("Players", _show_players)
-	players.tooltip_text = "Every player, their lands, dice and gods"
-	Ui.on_resize(players, func() -> void: players.visible = not _layout.side_panel_shown())
+	var players := _action(views, "Players: every player, their lands, dice and gods", _show_players, null)
+	players.set_glyph(IconButton.Icon.PLAYERS)
 	_players.god_pressed.connect(_show_god)
-	_recenter = _layout.add_button("Re-centre", _on_recenter)
-	_recenter.tooltip_text = "Zoom: mouse wheel or pinch. Pan: drag." + (" Switches between the whole island and your capital." if _epic else "")
-	_layout.add_button("Leave", _leave)
+	_recenter = _action(views, "Re-centre the map. Zoom: mouse wheel or pinch; pan: drag." + (
+		" Switches between the whole island and your capital." if _epic else ""), _on_recenter, null)
+	_recenter.set_glyph(IconButton.Icon.FOCUS)
+	Ui.on_resize(players, func() -> void: players.visible = not _layout.side_panel_shown())
 	_end_turn = _layout.add_button("End turn", _on_end_turn)
 	_icon(_end_turn, "end_turn")
-	_end_turn.custom_minimum_size.x = 150
+	_end_turn.custom_minimum_size = Vector2(150, 52)
+	var leave := ActionButton.new("Leave the war", 40.0)
+	leave.set_glyph(IconButton.Icon.BACK)
+	leave.pressed.connect(_leave)
+	_layout.corner_left.add_child(leave)
+	if _world != null:
+		if state.age >= 0:
+			_age_chip = ActionButton.new("", 40.0)
+			_age_chip.pressed.connect(_toggle_world)
+			_layout.corner_right.add_child(_age_chip)
+		if state.has_rule(Mechanics.OMENS):
+			_omen_chip = ActionButton.new("", 40.0)
+			_omen_chip.pressed.connect(_toggle_world)
+			_layout.corner_right.add_child(_omen_chip)
+		_world.visible = false
+		_world.closed.connect(func() -> void: _world.visible = false)
+		board.add_child(_world)
+	_layout.balance_corners()
+
+
+## A picture button in a group of the bar.
+func _action(group: HBoxContainer, tip: String, on_press: Callable, picture: Texture2D) -> ActionButton:
+	var b := ActionButton.new(tip)
+	b.set_picture(picture)
+	b.pressed.connect(on_press)
+	group.add_child(b)
+	return b
 
 
 # --- Turns --------------------------------------------------------------------------------------
@@ -261,6 +323,8 @@ func _run_ai_turn() -> void:
 		match str(action["kind"]):
 			"miracle":
 				await _cast(action["god"], action["target"], speed)
+			"build":
+				await _show_build(state.build(action["target"]), speed)
 			"rite":
 				await _show_rite(state.buy_rite(action["rite"]), speed)
 			"forge":
@@ -341,8 +405,8 @@ func _show_battle(result: Dictionary, speed: float, seen: bool) -> void:
 		await _show_banner("%s has fallen" % fallen.name, speed)
 
 
-## What a battle did to the mythic mechanics: a hero's level or fall, a forged die lost, a wonder or
-## a holy site taken (`seen`: the player sees the battle).
+## What a battle did to the mythic mechanics: a hero's level or fall, a forged die lost, the Oracle taken or
+## a Temple razed (`seen`: the player sees the battle).
 func _show_events(events: Array, seen: bool, at: int, speed: float) -> void:
 	for e: Dictionary in events:
 		var who := state.players[int(e["player"])]
@@ -358,12 +422,21 @@ func _show_events(events: Array, seen: bool, at: int, speed: float) -> void:
 			"forged_lost":
 				if seen:
 					_view.float_text(at, "%s destroyed" % Forge.NAMES[e["kind"]], Color(1.0, 0.6, 0.5), 1.4)
-			"wonder_taken":
-				if seen or who.index == human or int(e["from_player"]) == human:
-					await _show_banner("%s takes %s" % [who.name, Wonders.wonder(e["pantheon"])["name"]], speed)
 			"site_taken":
+				if seen or who.index == human or int(e["from_player"]) == human:
+					await _show_banner("%s takes %s" % [who.name, HolySites.site_name(e["kind"], state.look)], speed, 1.0, "",
+						_sentence(HolySites.RULES[e["kind"]]))
+			"site_razed":
 				if seen:
-					_view.float_text(at, HolySites.site_name(e["kind"], state.look), Color(1.0, 0.9, 0.6), 1.6)
+					_view.play_fx("dust", at, 1.0, 70.0, 12.0)
+					_view.float_text(at, "%s razed" % HolySites.site_name(e["kind"], state.look), Color(1.0, 0.75, 0.5), 1.6)
+				if int(e["from_player"]) == human:
+					_say("%s razed %s. Win the land back to build it again." % [who.name, HolySites.site_name(e["kind"], state.look)])
+
+
+## "its holder sees the whole map" -> "Its holder sees the whole map."
+static func _sentence(text: String) -> String:
+	return text.left(1).to_upper() + text.substr(1) + "."
 
 
 func _cast(god_id: String, target: int, speed: float) -> void:
@@ -390,7 +463,10 @@ func _show_cast(r: Dictionary, caster: int, speed: float) -> void:
 	_view.refresh()
 	var text: String = ("%+d" % r["change"]) if r["kind"] != "ward" else "Ward"
 	_view.float_text(target, text, colors[r["kind"]])
-	_say("%s calls on %s: %s." % [state.players[caster].name, g["name"], g["boon_name"]])
+	if str(r["god"]).begins_with(Rites.MIRACLE_PREFIX):
+		_say("%s invokes the rite %s." %[state.players[caster].name, _miracle_label(r["god"])])
+	else:
+		_say("%s calls on %s: %s." % [state.players[caster].name, g["name"], g["boon_name"]])
 	_update_hud()
 	await get_tree().create_timer(0.8 / speed).timeout
 
@@ -429,6 +505,24 @@ func _show_forge(r: Dictionary, speed: float) -> void:
 
 static func _forge_color(kind: String) -> Color:
 	return RealmView.CHAMPION_COLORS.get(kind, Color.WHITE).lightened(0.2)
+
+
+## A site built on a sacred ground (`state` is already after it).
+func _show_build(r: Dictionary, speed: float) -> void:
+	var t: int = r["target"]
+	var p := state.players[r["player"]]
+	var site := HolySites.site_name(r["kind"], state.look)
+	_view.refresh()
+	_update_hud()
+	if r["player"] == human:
+		_card.show_for(state, t, state.look)
+	_say("%s %s %s." % [p.name, "build" if r["player"] == human else "builds", site])
+	if _view.is_seen(t) or r["player"] == human:
+		Sound.play("miracle")
+		_view.flash(t, Color(1.0, 0.88, 0.55), 0.9 / speed)
+		_view.play_fx("motes", t, 1.2, 70.0, 22.0)
+		await _show_banner(site, speed, 0.8, "", "%s %s the %s: %s." % [p.name, "build" if r["player"] == human else "builds",
+			HolySites.KIND_NAMES[r["kind"]], HolySites.RULES[r["kind"]]])
 
 
 ## A hero's march (`state` is already after it).
@@ -475,21 +569,27 @@ func _show_end_turn(r: Dictionary, speed: float) -> void:
 							_view.float_text(t, "+%d" % e["poured"][p][t], Color(0.75, 1.0, 0.7), 1.0)
 				_view.refresh()
 				_say("%s: %s." % [Ages.age_name(e["age"], state.look), Ages.RULES[e["age"]]])
-				await _show_banner(Ages.age_name(e["age"], state.look), speed, 1.8, _age_art(int(e["age"]) + 1))
+				_update_hud()
+				await _show_banner(Ages.age_name(e["age"], state.look), speed, 2.4, _age_art(int(e["age"]) + 1),
+					"A new age for everyone: " + Ages.RULES[e["age"]])
 			"flood":
 				for t in e["losses"]:
 					if _view.is_seen(t):
-						_view.float_text(t, "-%d" % e["losses"][t], Color(0.55, 0.75, 1.0), 1.4)
+						_view.flash(t, Color(0.35, 0.6, 1.0), 1.6 / speed)
+						_view.float_text(t, "-%d" % e["losses"][t], Color(0.55, 0.75, 1.0), 1.6)
 						_view.play_fx("crumble", t, 0.6, 30.0, 12.0)
 				_view.refresh()
 				_say("%s: every stack of %d dice or more loses %d." % [Ages.flood_name(state.look), Ages.FLOOD_MIN, Ages.FLOOD_LOSS])
-				await _show_banner(Ages.flood_name(state.look), speed, 1.8, _age_art(5))
+				await _show_banner(Ages.flood_name(state.look), speed, 2.4, _age_art(5),
+					"The waters rise: every stack of %d dice or more loses %d" % [Ages.FLOOD_MIN, Ages.FLOOD_LOSS])
 			"omen":
 				var o := Omens.omen(e["omen"])
 				_update_hud()
-				await _show_banner("%s: %s" % [o["name"], o["text"]], speed, 1.0, "res://assets/omens/%s.png" % o["id"])
+				if o["id"] != "clear":
+					await _show_banner("Omen: %s" % o["name"], speed, 1.6, "res://assets/omens/%s.png" % o["id"],
+						"This round, for everyone: %s" % o["text"])
 			"calendar_end":
-				await _show_banner(Ages.end_name(state.look), speed, 1.8, _age_art(6))
+				await _show_banner(Ages.end_name(state.look), speed, 2.4, _age_art(6), "The calendar ends: the most territories wins")
 	if not r.get("events", []).is_empty():
 		_update_hud()
 
@@ -575,6 +675,17 @@ func _human_turn() -> bool:
 func _on_territory_clicked(t: int) -> void:
 	if not _human_turn():
 		return
+	if _building:
+		if t < 0:
+			_cancel()
+			return
+		var why_not := state.build_block_reason(t)
+		if why_not != "":
+			_say(why_not)
+			return
+		_cancel()
+		await _build(t)
+		return
 	if _forging != "" or _marching:
 		if t < 0:
 			_cancel()
@@ -623,7 +734,8 @@ func _on_territory_clicked(t: int) -> void:
 		if t == sel:
 			_cancel()
 		elif state.dice[t] < 2:
-			_say("A territory needs at least 2 dice to attack.")
+			_show_card(t)
+			_say(_build_hint(t) if _build_hint(t) != "" else "A territory needs at least 2 dice to attack.")
 		elif not state.can_attack_from(t):
 			_say(_why_not_from(t))
 		else:
@@ -685,9 +797,59 @@ func _select(t: int) -> void:
 			_view.targets.append(nb)
 	_view.target_color = Color(1.0, 0.5, 0.35)
 	_view.queue_redraw()
+	_show_card(t)
 	var left := state.attacks_left(human)
 	_say("Attack a highlighted neighbour (or choose another territory)."
-		+ (" %d attacks left this turn." % left if left >= 0 else ""))
+		+ (" %d attacks left this turn." % left if left >= 0 else "") + (" " + _build_hint(t) if _build_hint(t) != "" else ""))
+	_update_hud()
+
+
+## What the player may build on territory `t` ("" if nothing): one of their sacred grounds standing empty.
+func _build_hint(t: int) -> String:
+	if not state.sites.has(t) or state.built.has(t) or state.owners[t] != human:
+		return ""
+	var kind: String = state.sites[t]
+	return "Build %s here: Build button, %d favour (you have %d)." % [HolySites.site_name(kind, state.look),
+		HolySites.BUILD_COST[kind], state.players[human].favor]
+
+
+## Build: on the selected ground if it is one of the player's, or their only one; else choose it.
+func _on_build() -> void:
+	if not _human_turn():
+		return
+	var sel := _view.selected
+	if sel >= 0 and state.build_block_reason(sel) == "":
+		_cancel()
+		await _build(sel)
+		return
+	var reason := state.build_block_reason()
+	if reason != "":
+		_say(reason)
+		return
+	var grounds: Array[int] = []
+	for g: int in state.sites:
+		if state.build_block_reason(g) == "":
+			grounds.append(g)
+	_cancel()
+	if grounds.size() == 1:
+		await _build(grounds[0])
+		return
+	if grounds.is_empty():
+		_say("Not enough favour for any of your sacred grounds.")
+		return
+	_building = true
+	_view.targets.append_array(grounds)
+	_view.target_color = Color(1.0, 0.88, 0.55)
+	_view.queue_redraw()
+	_say("Choose the sacred ground to build on.")
+
+
+func _build(t: int) -> void:
+	_busy = true
+	await _show_build(state.build(t), GameSettings.animation_factor())
+	_busy = false
+	_update_hud()
+	_say(_turn_hint())
 
 
 func _cancel() -> void:
@@ -695,24 +857,23 @@ func _cancel() -> void:
 		return
 	_view.selected = -1
 	_view.targets.clear()
-	_view.aura.clear()
 	_miracle = ""
 	_forging = ""
 	_marching = false
+	_building = false
 	_view.queue_redraw()
+	if _card != null:
+		_card.visible = false
 
 
 func _on_hovered(t: int) -> void:
+	_show_card(t)
 	if not _human_turn() or t < 0:
 		return
 	if not _view.is_seen(t):
 		_say("Hidden by the fog of war: you see only your own land and its neighbours.")
 		return
-	if _view.selected < 0 or _miracle != "" or _forging != "" or _marching:
-		_show_aura(t if _view.selected < 0 and _miracle == "" and _forging == "" and not _marching else -1)
-		var info := _place_info(t) if _view.selected < 0 and _miracle == "" and _forging == "" and not _marching else ""
-		if info != "":
-			_say(info)
+	if _view.selected < 0 or _miracle != "" or _forging != "" or _marching or _building:
 		return
 	if _view.targets.has(t):
 		var chance := DiceOdds.attack_chance(state, _view.selected, t)
@@ -730,36 +891,11 @@ func _on_hovered(t: int) -> void:
 		_say(text)
 
 
-## What stands on territory `t`, said on hover: its holy site, wonder and champion die ("" if none).
-func _place_info(t: int) -> String:
-	var parts: Array[String] = []
-	if state.sites.has(t):
-		var kind: String = state.sites[t]
-		parts.append("%s (%s): %s." % [HolySites.site_name(kind, state.look), HolySites.KIND_NAMES[kind], HolySites.RULES[kind]])
-	if state.wonders.has(t):
-		var w := Wonders.wonder(state.wonders[t])
-		parts.append("%s, a wonder: %s for its holder; +%d defence here." % [w["name"], w["text"], Wonders.DEFENSE])
-	var champ := state.champion_at(t)
-	if champ == Forge.HERO:
-		var p := state.players[state.owners[t]]
-		parts.append("%s %s, level %d: +%d in this stack's battles." % [Heroes.hero_name(p.pantheon),
-			Heroes.hero(p.pantheon).get("title", ""), p.hero_level, p.hero_level])
-	elif champ != "":
-		parts.append("%s: %s." % [Forge.NAMES[champ], Forge.TEXT[champ]])
-	return "  ".join(parts)
-
-
-## Tints the lands a hovered Forge or Sanctuary serves (its territory and its holder's next to it).
-func _show_aura(t: int) -> void:
-	var was := _view.aura.size()
-	_view.aura.clear()
-	if t >= 0 and state.sites.get(t, "") in [HolySites.FORGE, HolySites.SANCTUARY]:
-		var kind: String = state.sites[t]
-		for x in state.owners.size():
-			if state.owners[x] == state.owners[t] and (x == t or state.map.are_adjacent(x, t)) and state.in_aura(x, kind):
-				_view.aura.append(x)
-	if was > 0 or not _view.aura.is_empty():
-		_view.queue_redraw()
+## The card of what stands on territory `t` (hovered; or else the selected one).
+func _show_card(t: int) -> void:
+	if t < 0:
+		t = _view.selected
+	_card.show_for(state, t, state.look)
 
 
 func _on_miracle(god_id: String) -> void:
@@ -805,8 +941,8 @@ func _on_forge() -> void:
 		return
 	_cancel()
 	var cost := state.forge_cost(human)
-	var page := ChoiceOverlay.new("Forge a die", "A champion die replaces one die of a stack and is rolled in its place. It costs %d favour (you have %d)%s." % [
-			cost, state.players[human].favor, "" if cost == Forge.COST else ", less while you hold a Forge"],
+	var page := ChoiceOverlay.new("Forge a die", "A champion die replaces one die of a stack and is rolled in its place. It costs %d favour (you have %d)." % [
+			cost, state.players[human].favor],
 		[{"label": Forge.NAMES[Forge.BRONZE], "text": Forge.TEXT[Forge.BRONZE]},
 		{"label": Forge.NAMES[Forge.FURY], "text": Forge.TEXT[Forge.FURY]}])
 	add_child(page)
@@ -855,12 +991,15 @@ func _on_recenter() -> void:
 
 ## A miracle's button (a god's or a rite's), in front of the other buttons.
 func _add_miracle_button(id: String) -> void:
-	var m := state.miracle_of(id)
-	var b := _layout.add_button(_miracle_label(id), _on_miracle.bind(id))
-	_icon(b, {"smite": "smite", "bless": "bless", "ward": "ward"}[m["kind"]])
-	b.tooltip_text = Rites.rite(id.trim_prefix(Rites.MIRACLE_PREFIX))["text"] if id.begins_with(Rites.MIRACLE_PREFIX) \
-		else GodCatalog.god(id)["boon_text"]
-	_layout.buttons.move_child(b, _miracle_buttons.size())
+	var picture: Texture2D
+	if id.begins_with(Rites.MIRACLE_PREFIX):
+		var r := Rites.rite(id.trim_prefix(Rites.MIRACLE_PREFIX))
+		var path := "res://assets/rites/%s/%d.png" % [r["branch"], RitesOverlay.ICON_INDEX.get(str(r["id"]).get_slice("_", 1), 1)]
+		picture = load(path) if ResourceLoader.exists(path) else Looks.icon(state.miracle_of(id)["kind"])
+	else:
+		var path := GodCatalog.portrait_path(id)
+		picture = load(path) if ResourceLoader.exists(path) else Looks.icon(state.miracle_of(id)["kind"])
+	var b := _action(_miracle_group, "", _on_miracle.bind(id), picture)
 	_miracle_buttons[id] = b
 
 
@@ -918,6 +1057,43 @@ static func _icon(b: Button, icon_name: String) -> void:
 	b.expand_icon = false
 	b.add_theme_constant_override("icon_max_width", 26)
 	b.add_theme_constant_override("h_separation", 8)
+
+
+## The age's and the omen's chips: their emblems, the round in the age's corner, the rules in the tooltips.
+func _update_chips() -> void:
+	if _age_chip != null and state.age >= 0:
+		_age_chip.set_picture(_tex(_age_art(state.age + 1)))
+		_age_chip.set_badge(str(state.round_number))
+		var tip := "%s, round %d: %s." % [Ages.age_name(state.age, state.look), state.round_number, Ages.RULES[state.age]]
+		var next := state.next_age_round()
+		if next > 0:
+			tip += "\n%s in %d rounds." % [Ages.flood_name(state.look) if state.age == Ages.WOOD else Ages.age_name(state.age + 1, state.look),
+				next - state.round_number]
+		var end := state.rounds_to_calendar_end()
+		if end >= 0:
+			tip += "\n%s in %d rounds: the most territories wins." % [Ages.end_name(state.look), end]
+		_age_chip.tooltip_text = tip + "\n(Tap for the calendar.)"
+	if _omen_chip != null:
+		var o := Omens.omen(state.omen)
+		_omen_chip.visible = not o.is_empty()
+		if not o.is_empty():
+			_omen_chip.set_picture(_tex("res://assets/omens/%s.png" % o["id"]))
+			_omen_chip.tooltip_text = "Omen of this round, for everyone: %s — %s." % [o["name"], o["text"]]
+
+
+static func _tex(path: String) -> Texture2D:
+	return load(path) as Texture2D if ResourceLoader.exists(path) else null
+
+
+## Opens or closes the age, the calendar and the omen over the map's top right corner.
+func _toggle_world() -> void:
+	_world.visible = not _world.visible
+	if _world.visible:
+		_world.refresh()
+		_world.size = Vector2.ZERO
+		await get_tree().process_frame  # (its wrapped lines measured)
+		_world.reset_size()
+		_world.position = Vector2(_board.size.x - _world.size.x - 8.0, 8.0)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -983,27 +1159,45 @@ func _update_hud() -> void:
 			continue
 		var awake := state.miracle_gods(human).has(god_id)
 		b.visible = awake
-		b.disabled = not mine or state.miracle_block_reason(god_id) != "" if state.current == human else true
-		b.text = "%s (%d / %d favour)" % [_miracle_label(god_id), state.miracle_of(god_id)["cost"], state.players[human].favor]
+		(b as ActionButton).set_enabled(mine and state.miracle_block_reason(god_id) == "" if state.current == human else false)
+		var cost: int = state.miracle_of(god_id)["cost"]
+		(b as ActionButton).set_badge(str(cost))
+		var what: String = Rites.rite(god_id.trim_prefix(Rites.MIRACLE_PREFIX))["text"] if god_id.begins_with(Rites.MIRACLE_PREFIX) \
+			else GodCatalog.god(god_id)["boon_text"]
+		b.tooltip_text = "%s: %s\nCosts %d favour (you have %d)." % [_miracle_label(god_id), what, cost, state.players[human].favor]
+	if _miracle_group != null:
+		_miracle_group.get_parent().visible = _miracle_buttons.values().any(func(x: Button) -> bool: return is_instance_valid(x) and x.visible)
 	var me := state.players[human]
+	if is_instance_valid(_build_button):
+		var ground := _view.selected if HolySites.BUILD_COST.has(state.sites.get(_view.selected, "")) else -1  # the Oracle is not built
+		var cost: int = HolySites.BUILD_COST[state.sites[ground]] if ground >= 0 else HolySites.BUILD_COST[HolySites.TEMPLE]
+		_build_button.set_badge(str(cost))
+		_build_button.set_enabled(mine and state.current == human and (state.build_block_reason(ground) == "" if ground >= 0
+			else state.build_block_reason() == ""))
 	if is_instance_valid(_rites_button):
-		_rites_button.text = "Rites (%d)" % me.rites.size()
+		_rites_button.set_badge(str(me.rites.size()) if not me.rites.is_empty() else "")
 	if is_instance_valid(_forge_button):
-		_forge_button.text = "Forge (%d)" % state.forge_cost(human)
-		_forge_button.disabled = not mine or (state.current == human and state.forge_block_reason(Forge.BRONZE) != "")
+		_forge_button.set_badge(str(state.forge_cost(human)))
+		_forge_button.set_enabled(mine and not (state.current == human and state.forge_block_reason(Forge.BRONZE) != ""))
 	if is_instance_valid(_hero_button):
 		var down := state.hero_at(human) < 0
-		_hero_button.text = "%s (fallen)" % Heroes.hero_name(me.pantheon) if down else "%s (level %d)" % [Heroes.hero_name(me.pantheon), me.hero_level]
-		_hero_button.disabled = not mine or (state.current == human and state.march_block_reason() != "")
+		_hero_button.set_badge("–" if down else str(me.hero_level))
+		_hero_button.set_enabled(mine and not (state.current == human and state.march_block_reason() != ""))
+	_update_chips()
 	if _mythic_line != null:
 		_mythic_line.text = _mythic_text()
+		_mythic_line.visible = _mythic_line.text != ""
+	if _world != null:
+		if _world.visible:
+			_world.refresh()
+		_view.set_world_tint(_world.tint())
 
 
 ## The line under the gods: the age (its rule, the rounds left), the calendar's end, the omen, the Oracle.
 ## (The hero's level is on its button.)
 func _mythic_text() -> String:
 	var parts: Array[String] = []
-	if state.age >= 0:
+	if state.age >= 0 and _world == null:
 		var a := "%s: %s" % [Ages.age_name(state.age, state.look), Ages.RULES[state.age]]
 		var next := state.next_age_round()
 		if next > 0:
@@ -1013,7 +1207,7 @@ func _mythic_text() -> String:
 		var end := state.rounds_to_calendar_end()
 		if end >= 0:
 			parts.append("%s in %d round%s" % [Ages.end_name(state.look), end, "" if end == 1 else "s"])
-	if state.omen != "":
+	if state.omen != "" and _world == null:
 		var o := Omens.omen(state.omen)
 		parts.append("%s: %s" % [o["name"], o["text"]])
 	if state.fog and state.holds_site(human, HolySites.ORACLE):
@@ -1021,10 +1215,37 @@ func _mythic_text() -> String:
 	return "  ·  ".join(parts)
 
 
-func _show_banner(text: String, speed: float, hold: float = 1.0, icon_path: String = "") -> void:
+## A line over the map for a while; with an emblem (an age's, an omen's) under it, and under that what it
+## does (`sub`).
+func _show_banner(text: String, speed: float, hold: float = 1.0, icon_path: String = "", sub: String = "") -> void:
 	_banner.text = text
+	_banner.remove_theme_font_size_override("font_size")
+	_banner.reset_size()
+	var room := _board.size.x * 0.94
+	if _banner.size.x > room and room > 0.0:  # a long name: the title's font made smaller to fit
+		var full := _banner.get_theme_font_size("font_size")
+		_banner.add_theme_font_size_override("font_size", maxi(14, floori(full * room / _banner.size.x)))
+		_banner.size = Vector2.ZERO
+		_banner.reset_size()
+	_banner.position.x = (_board.size.x - _banner.size.x) / 2.0  # (a size change alone keeps the left edge)
 	_banner_icon.texture = load(icon_path) if icon_path != "" and ResourceLoader.exists(icon_path) else null
-	_banner_icon.position = Vector2((_banner.size.x - _banner_icon.size.x) / 2.0, _banner.size.y + 4.0)
+	var side := 120.0 if sub != "" else 72.0
+	_banner_icon.custom_minimum_size = Vector2(side, side)
+	_banner_icon.size = Vector2(side, side)
+	_banner_icon.position = Vector2((_banner.size.x - side) / 2.0, _banner.size.y + 4.0)
+	_banner_sub.text = sub
+	_banner_sub.visible = sub != ""
+	_banner_sub.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_banner_sub.custom_minimum_size.x = 0.0
+	_banner_sub.size = Vector2.ZERO
+	_banner_sub.reset_size()
+	if _banner_sub.size.x > room and room > 0.0:  # a long line wraps to the map's width
+		_banner_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_banner_sub.custom_minimum_size.x = room
+		_banner_sub.size = Vector2.ZERO
+		_banner_sub.reset_size()
+	var below := _banner.size.y + 8.0 + (side if _banner_icon.texture != null else 0.0)
+	_banner_sub.position = Vector2((_banner.size.x - _banner_sub.size.x) / 2.0, below)
 	var tw := create_tween()
 	tw.tween_property(_banner, "modulate:a", 1.0, 0.2 / speed)
 	tw.tween_interval(hold / speed)
@@ -1083,6 +1304,7 @@ func _online_begin() -> void:
 		_waiting = null
 		_wait_text = null
 	_build_ui()
+	_view.me = human
 	_view.setup(state, Looks.current()["terrain"], Looks.current_id())
 	_update_hud()
 	_online_prompt()

@@ -149,12 +149,48 @@ func _run() -> void:
 			game._on_territory_clicked(best[1])
 			await get_tree().create_timer(0.75).timeout
 			_save(out, "game_battle" + suffix)
-			await get_tree().create_timer(1.6).timeout
+			await get_tree().create_timer(2.8).timeout  # (the bonuses count in one by one)
 			_save(out, "game_battle_end" + suffix)
 			game._battle.accept()
 			GameSettings.battle_hold = 1
 		await get_tree().create_timer(2.0).timeout
 		_save(out, "game_later" + suffix)
+		# The mythic mechanics on the map: the player's hero up close, with its card.
+		if not game._over and game._world != null:  # the age, the calendar and the omen, opened from their chips
+			game._toggle_world()
+			await get_tree().create_timer(0.3).timeout
+			_save(out, "game_world" + suffix)
+			game._toggle_world()
+		if not game._over and state.age >= 0:  # a new age announced: its emblem and what it does
+			game._show_banner(Ages.age_name(Ages.WOOD, state.look), 1.0, 2.0, game._age_art(2), "A new age for everyone: " + Ages.RULES[Ages.WOOD])
+			await get_tree().create_timer(0.6).timeout
+			_save(out, "game_banner" + suffix)
+			await get_tree().create_timer(2.0).timeout
+		if not game._over and state.hero_at(game.human) >= 0:
+			view.focus(state.hero_at(game.human), 2.6)
+			game._show_card(state.hero_at(game.human))
+			await get_tree().create_timer(0.3).timeout
+			_save(out, "game_hero" + suffix)
+			view.reset_view()
+		var ground := -1  # the player's own sacred ground, empty: its foundation and card; then built
+		for t: int in state.sites:
+			if state.owners[t] == game.human and not state.built.has(t):
+				ground = t
+		if not game._over and ground >= 0 and state.current == game.human:
+			state.players[game.human].favor = maxi(state.players[game.human].favor, HolySites.BUILD_COST[state.sites[ground]])
+			view.focus(ground, 2.4)
+			view.selected = ground
+			game._show_card(ground)
+			game._update_hud()
+			await get_tree().create_timer(0.3).timeout
+			_save(out, "game_site" + suffix)
+			game._build(ground)
+			await get_tree().create_timer(0.7).timeout
+			_save(out, "game_built" + suffix)
+			await get_tree().create_timer(2.0).timeout
+			view.selected = -1
+			game._card.visible = false
+			view.reset_view()
 		# The map's effects: lightning, golden motes, dust and a ward, zoomed in on four territories.
 		if not game._over:
 			view._zoom_at(view.size / 2.0, 1.8)

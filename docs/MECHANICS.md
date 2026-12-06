@@ -7,13 +7,12 @@ the files it names).
 
 | # | Mechanic | id | In one line | Taught in campaign |
 |---|---|---|---|---|
-| 1 | Holy sites | `sites` | Special territories worth more than their dice: Temple, Forge, Sanctuary, Gate, Oracle. | 2 · The Two Lands |
+| 1 | Holy sites | `sites` | Sacred grounds where you build a Temple for favour (taking the land razes it); under fog, the Oracle stands at the centre. | 2 · The Two Lands |
 | 2 | Omens | `omens` | Each round the sky gives one rule to everyone. | 3 · Between the Rivers |
 | 3 | Heroes | `heroes` | A champion die that leads your armies and grows stronger with each victory. | 4 · Where the Ganga Flows |
 | 4 | Rites | `rites` | A small tree of permanent powers, bought with favour. | 5 · The Middle Kingdom |
 | 5 | Ages of the war | `ages` | Four ages on a calendar, each changing one rule; a flood; the calendar's end decides the war. | 6 · The Jaguar's Jungle |
 | 6 | Forged dice | `forge` | Turn one die of a stack into a bronze die (steady) or a fury die (wild), for favour. | 7 · The Crossroads |
-| 7 | Wonders | `wonders` | Each pantheon's sacred place stands in its land; whoever holds it has its power. | 8 · The Great Ocean |
 | — | Epic realm | size `epic` | 64 territories: a realm larger than the screen. | 8 · The Great Ocean, battle 6 |
 
 ---
@@ -21,13 +20,12 @@ the files it names).
 ## 1. Principles
 
 1. **The battle stays the dice.** No mechanic adds a second way to take land. They change bonuses, caps, reach and
-   what a territory is worth, and the battle panel names every one of them ("+1 Sanctuary of Philae").
+   what a territory is worth, and the battle panel names every one of them ("+1 Blood Moon").
 2. **One rule per item.** A site, an omen, an age, a rite: each changes one thing, said in one sentence.
 3. **Every mechanic is a switch,** independent of the others, and measured alone and together (§14).
 4. **Useful to every god, under every option.** A mechanic that only helps the 9 gods with miracles (or only works
    with fog of war, or only on boards with obstacles) is redesigned or limited to where it works. This is why the
-   Temple gives reinforcements and not favour, why the Oracle exists only under fog, and why the Gate replaced the
-   Harbour.
+   Temple gives reinforcements and not favour, and why the Oracle exists only under fog.
 5. **Learn one at a time.** The campaigns introduce one mechanic each, in the order of the table above, and keep it
    on in every later campaign.
 
@@ -54,67 +52,84 @@ choices that name it are ignored, and the simulator skips it. Nothing else needs
 All effects go through the same path as the gods' powers: a mechanic contributes **effect parts**
 (`[label, {effect key: value}]`) to a player (`MatchState._parts`). The parts are merged like the gods' (numbers add,
 flags or, multipliers multiply, limits take the lowest), and `MatchState.sources()` names each part in the battle
-breakdown. Effects tied to a place (auras, the Gate, champion dice) are read where the place matters
-(`cap_of(t)`, `attack_modifiers`, `targets_from`).
+breakdown. Effects tied to a place (Temples, the Oracle, champion dice) are read where the place matters
+(`reinforcement_preview`, `attack_modifiers`, `can_see`).
 
 ---
 
 ## 3. Holy sites (`sites`)
 
 ### 3.1 Rules
-Some territories carry a holy site. A site belongs to whoever owns its territory; it changes hands with it.
+A holy site is a building on **sacred ground**. The grounds are few and fixed. The Temple grounds are empty when the
+war begins; the Oracle, one on the whole map, stands from the start.
 
-| Site | Effect for its owner | Reach |
-|---|---|---|
-| **Temple** | +2 reinforcement dice at the end of each turn | the owner, everywhere |
-| **Forge** | stacks hold 1 more die | the Forge's territory and its owner's territories next to it |
-| **Sanctuary** | +1 to defence | the Sanctuary's territory and its owner's territories next to it |
-| **Gate** | may attack any territory up to **two steps** away (over the one between) | from the Gate's territory only |
-| **Oracle** | sees the whole map | the owner, everywhere. **Only under fog of war, one per map** |
+| Site | Its ground | Effect for its holder | Cost |
+|---|---|---|---|
+| **Temple** | one in every player's land | +2 reinforcement dice at the end of each turn | 6 favour |
+| **Oracle** | the territory nearest the island's middle, **only under fog of war** | sees the whole map | none: it stands from the start |
 
-- **Auras do not stack:** a territory next to two Sanctuaries of its owner still gets +1.
-- **Temples do stack:** two Temples give +4.
-- **The Gate** follows every other attack rule (at least 2 dice, the attack limits of the gods). Under fog the target
-  must be visible.
-- **Losing a Forge:** dice over the new cap move to the reserve (as when Hermes wakes).
-- The Oracle's sight is shown in the player list ("sees all").
+- **The Oracle** stands from the start, is never razed and serves whoever holds its land: taking it takes the
+  Oracle (a banner, "X takes The Oracle"; event `site_taken`). It is not built (`HolySites.STANDING`).
+- **Building:** whoever holds a Temple ground with nothing on it may build its Temple, for favour, on their turn (any number
+  of times a turn, as far as the favour goes). The Build button builds on the selected ground, or on the player's
+  only one, or asks which (`MatchState.build`, `build_block_reason`).
+- **Razing:** taking a ground with its Temple on it razes the Temple. The ground stays sacred: its new holder may build
+  their own there. So a player may hold several Temples, and **Temples stack:** two give +4.
+- **Grounds are not sites:** a ground with nothing on it does nothing.
+- The Oracle's sight is shown in the HUD line ("no fog for you").
 
-### 3.2 How many and where
-- **Count:** territories ÷ 7, rounded: Small 3, Medium 4, Large 6, Epic 9. Plus the Oracle under fog.
-- **Kinds:** Temple, Sanctuary, Forge, Gate, shuffled, then repeated (so every war has each kind once before any
-  twice).
-- **Random realms:** the Oracle on the most central territory; the others spread apart (farthest-point sampling over
-  the territories' centres, from the war's seed).
-- **Fair deal:** with a random deal, the territories are then swapped between players until no player starts with
-  more sites than ⌈sites ÷ players⌉. A *regions* start (campaigns) keeps the board's design.
-- **Campaign boards:** the sites are part of the board (`sites` in the board file, §12.3).
+### 3.2 Where
+- **The Oracle's ground** (with fog): the territory nearest the island's middle (`HolySites.oracle_ground`). It
+  starts with **a single die**, whoever it is dealt to (their other dice go elsewhere in their land, and no head
+  start die goes there): its sight must be defended from the first turn.
+- **The Temple grounds:** after the deal (random or a campaign's regions), one in each player's largest region: the
+  territory with the most of their own neighbours, kept apart from the Oracle's ground
+  (`HolySites.temple_grounds`). Every player starts with exactly one, so the deal is fair by construction.
+- The same rule on every map, campaign boards included: a board file carries no sites.
+- **Fixed shapes** (`HolySites.shape_grounds`): every ground is redrawn as one of three shapes, twice as wide as deep
+  on the map's layout: an **oval**, a **lozenge** or a **cushion** (the Temple grounds take turns through them; the
+  Oracle's is the oval), each 1.6 average territories large (`GROUND_SIZE`). The Oracle's shape is centred on the
+  cell nearest the island's middle; a Temple's on the cell of its ground where the shape fits best (most land, the
+  building's and the dice's spots free). A ground takes the cells inside its shape from its neighbours, nearest
+  first (each keeps 6 cells and stays in one piece; a ground already shaped gives none) and hands its cells outside
+  the shape to the neighbour they touch most. If a neighbour cannot give up the building's or the dice's spot, the
+  next best middle is tried. The middles are kept in `MatchState.ground_centres`.
+- **Rounder land around them** (and on every map, Classic included): then the ordinary territories trade border
+  cells while that shortens the borders between them or evens out their sizes (`RealmMap.compact`; each territory
+  stays in one piece and keeps half the average size; the grounds are left as they are). It undoes the thin strips
+  a ground leaves beside it and makes every territory blockier, so each one's dice stand well inside it.
+- **The building and the dice** stand at fixed places on the shape (`HolySites.BUILDING_AT`, `STACK_AT`, layout
+  units from the middle): the Temple a little left of the middle with its dice to its right, the Oracle's tower in
+  the very middle with its dice beside it; far enough apart that the picture never covers the dice.
 
 ### 3.3 Names
-The rule is the same everywhere; the name comes from the realm (the map's look).
+The Temple's name comes from the realm (the map's look); the Oracle, one on the whole map, is "The Oracle"
+everywhere.
 
-| Realm | Temple | Forge | Sanctuary | Gate | Oracle |
-|---|---|---|---|---|---|
-| Greek | Temple of Olympian Zeus | Forge of Hephaestus | The Acropolis | The Gates of Olympus | Delphi |
-| Norse | The Hof of Uppsala | The Forges of Nidavellir | Fensalir, Frigg's Hall | Bifröst | Mímir's Well |
-| Egyptian | Karnak | The Workshops of Ptah | Philae | The Gate of the Horizon | The Oracle of Siwa |
-| Mesopotamian | The Eanna of Uruk | The Forge of Gibil | The Ekur of Nippur | The Ishtar Gate | The Tablet of Destinies |
-| Indian | Amaravati, Indra's City | The Forge of Vishvakarma | The Ashram of the Sages | Rama's Bridge | The Divine Eye of Sanjaya |
-| Chinese | The Altar of Heaven | The Forge of Ganjiang and Moye | The Penglai Retreat | The Dragon Gate | The Oracle Bones |
-| Mayan | The Temple of the Feathered Serpent | The Obsidian Workshop | The Sacred Cenote | The White Road | The Codex of Itzamna |
-| Yoruba | The Shrine of Obatala | Ogun's Forge | The Osun Grove | Èṣù's Crossroads | The Ifá Board |
-| Polynesian | The Marae of Tāne | The Fire of Mahuika | The Place of Refuge | The Waka Landing | The Star Compass |
+| Realm | Temple |
+|---|---|
+| Greek | Temple of Olympian Zeus |
+| Norse | The Hof of Uppsala |
+| Egyptian | Karnak |
+| Mesopotamian | The Eanna of Uruk |
+| Indian | Amaravati, Indra's City |
+| Chinese | The Altar of Heaven |
+| Mayan | The Temple of the Feathered Serpent |
+| Yoruba | The Shrine of Obatala |
+| Polynesian | The Marae of Tāne |
 
-### 3.4 On the map and in battle
-- A **site emblem** beside the territory's dice (temple, anvil, shield, arch, eye), in the realm's metal colour; the
-  painted icons replace the drawn ones when they exist (`assets/sites/<realm>/<kind>.png`, art prompts 11).
-- **Aura:** hovering a Forge or Sanctuary tints the territories its aura reaches.
-- The battle breakdown names the site: "+1 Sanctuary · The Acropolis".
-- Hovering a site territory: its name and its rule in the status line.
+### 3.4 On the map
+- A ground is larger and raised, in its holder's colour like any land. With nothing on it, it shows a stone foundation; once built, its building
+  (§13.1). The site's painted emblem (the Temple `assets/sites/<realm>/1.png`, art prompts 11; the Oracle one
+  for every realm, `assets/sites/oracle.png`, the all-seeing eye, a copy of the Indian row's 5) is its picture on the territory card and on the Build button.
+- A site built: its name as a banner, with what it does. A site razed: dust and "… razed" over the land; the player
+  whose site it was is told.
 
 ### 3.5 Computer players
-Attacking a site territory scores +0.06 (the Oracle +0.08), so the computer goes for sites when the odds are close.
-The Gate's targets are included in its search. It does not hold back to protect sites (later: Strategist weighs a
-site's aura when it counts exposure).
+- **Building:** a Temple, with the favour left after keeping enough for their costliest
+  miracle; above the Novice, not on a ground a rival stack next to it is as large as (it would be razed again).
+- **Attacking:** a sacred ground scores +0.04, +0.04 more with a rival's site on it (taking it razes the site), the
+  Oracle's +0.08, so the computer goes for them when the odds are close.
 
 ---
 
@@ -139,8 +154,8 @@ comes twice in a row.
 The draw uses the war's random numbers (so a seed still replays a war).
 
 ### 4.2 On screen
-The HUD line under the gods shows the omen and its rule ("Blood Moon: +1 to every attack"). A short banner announces
-each new omen (with its icon, when it exists). The battle breakdown names it ("+1 Omen · Blood Moon").
+The omen's chip in the top bar (its emblem; its rule as the tooltip) opens the world panel (§13.1). A banner
+announces each new omen with its emblem and rule. The battle breakdown names it ("+1 Omen · Blood Moon").
 
 ### 4.3 Computer players
 They read the odds with the omen included (it is an effect part like any other); nothing else changes.
@@ -167,21 +182,21 @@ They read the odds with the omen included (it is an effect part like any other);
 
 ### 5.2 The heroes
 
-| Pantheon | Hero | Portrait now |
+| Pantheon | Hero | Portrait |
 |---|---|---|
-| Greek | Heracles, the Twelve Labours | none yet (art prompts 12) |
-| Norse | Sigurd, Slayer of Fáfnir | none yet |
-| Egyptian | Horus the Younger, Avenger of His Father | Horus's portrait |
-| Mesopotamian | Gilgamesh, King of Uruk | none yet |
-| Indian | Arjuna, the Archer of the Mahabharata | none yet |
-| Chinese | Erlang Shen, the Third Eye | Erlang Shen's portrait |
-| Mayan | Hunahpu and Xbalanque, the Hero Twins | Hunahpu's portrait |
-| Yoruba | Oranmiyan, Founder of Oyo | none yet |
-| Polynesian | Rātā, Builder of the Waka | none yet |
+| Greek | Heracles, the Twelve Labours | painted (`assets/heroes/`) |
+| Norse | Sigurd, Slayer of Fáfnir | painted (`assets/heroes/`) |
+| Egyptian | Horus the Younger, Avenger of His Father | painted (`assets/heroes/`) |
+| Mesopotamian | Gilgamesh, King of Uruk | painted (`assets/heroes/`) |
+| Indian | Arjuna, the Archer of the Mahabharata | painted (`assets/heroes/`) |
+| Chinese | Erlang Shen, the Third Eye | painted (`assets/heroes/`) |
+| Mayan | Hunahpu and Xbalanque, the Hero Twins | painted (`assets/heroes/`) |
+| Yoruba | Oranmiyan, Founder of Oyo | painted (`assets/heroes/`) |
+| Polynesian | Rātā, Builder of the Waka | painted (`assets/heroes/`) |
 
 ### 5.3 On screen
-The hero's stack carries a gold crown badge with its level; its name and level are in the player list and on the
-**Hero** button (with its portrait, when there is one). In a battle the hero's die is framed in gold with a crown and
+The hero is the gold portrait die on top of its stack; the territory card gives its level and bonus. Its name and
+level are in the player list and on the **Hero** button (its portrait, the level as a badge). In a battle the hero's die is framed in gold with a crown and
 its level; the breakdown: "+2 Heracles (hero, level 2)". A banner when a hero falls; a rising line when it reaches a
 level or returns. The Hero button, then a click on a highlighted neighbour, marches it.
 
@@ -272,8 +287,8 @@ The rules are the same; the names follow the realm (the map's look):
 | Polynesian | Te Pō, the Night | Te Ao Mārama, the World of Light | The Flood of Tāwhaki | Age of Māui | Age of the Voyagers | The Last Voyage |
 
 ### 7.5 On screen
-The HUD line shows the age, its rule and the rounds left ("Age of Wood: … (Huracan's Flood in 2)"), and the rounds to
-the calendar's end. A banner at every change of age (the status line gives its rule), at the flood and at the end,
+The age's chip in the top bar (its emblem, the round as a badge) opens the world panel: the age, its rule, the
+calendar, the rounds to the next age and to the end (§13.1). A banner at every change of age (the status line gives its rule), at the flood and at the end,
 with the realm's emblem when it exists. The flood: "−2" rises in blue over every stack it reaches. The battle breakdown
 names the age ("+2 Age of the Hero Twins (larger army)"). The end screen of a war decided by the calendar says so.
 
@@ -299,7 +314,7 @@ A stack may carry **one champion die**: the hero or a forged die. It is one of t
 ## 9. Forged dice (`forge`)
 
 ### 9.1 Rules
-Once per turn, for **3 favour** (2 if you hold a Forge site; one site is enough), turn one die of one of your stacks that has no champion
+Once per turn, for **3 favour**, turn one die of one of your stacks that has no champion
 die into a forged die:
 
 | Die | Faces | Average | Best for |
@@ -308,8 +323,8 @@ die into a forged die:
 | **Fury die** | 1 1 1 8 8 8 | 4.5 | wild: long-shot attacks against a bigger stack |
 
 ### 9.2 On screen
-A forged die is a small badge beside the stack (a bronze tile with three pips, a red tile with a flame), or the
-pantheon's painted die (art prompts 15); in the battle tray it is framed in its colour and shows its real value (a
+A forged die is the plain bronze or red die on top of its stack, and the territory card shows the pantheon's painted
+die (art prompts 15); in the battle tray it is framed in its colour and shows its real value (a
 fury die's 8 on a six's face). The **Forge** button opens a choice of the two dice, then the stack.
 
 ### 9.3 Computer players
@@ -318,35 +333,11 @@ strongest border stack, or a fury die on a stack whose best target is larger tha
 
 ---
 
-## 10. Wonders (`wonders`)
+## 10. Wonders (removed)
 
-### 10.1 Rules
-- Every pantheon in the war has **one wonder**, placed at setup in the land of the first player of that pantheon: the
-  territory of their largest region with the most of their own neighbours (not a holy site).
-- **The wonder's territory** gets +2 to defence, whoever holds it.
-- **Whoever holds the wonder** has its power, everywhere. Taking an enemy's wonder takes its power from them.
-
-| Pantheon | Wonder | Power for its holder |
-|---|---|---|
-| Greek | Mount Olympus | +1 to every attack |
-| Norse | Yggdrasil | a territory that holds against an attack gains 1 die |
-| Egyptian | The Benben Stone | stacks hold 1 more die |
-| Mesopotamian | Etemenanki, the Great Ziggurat | +2 reinforcement dice |
-| Indian | Mount Meru | +1 to every defence |
-| Chinese | Mount Kunlun | +1 reinforcement die, and reinforcements go to the borders first |
-| Mayan | The Gate of Xibalba | +2 when attacking a larger stack |
-| Yoruba | Ile-Ife, Where the World Began | +1 die on the first territory conquered each turn |
-| Polynesian | Hawaiki, the Homeland | your attacks win ties |
-
-These powers differ from the first proposal (miracle discounts, favour): a wonder must matter to every god (§1.4).
-
-### 10.2 On screen
-A gold star on the wonder's territory (its painted emblem when it exists, art prompts 13); a banner when a wonder
-changes hands; the holder's row in the player list names it ("★ Mount Olympus"). The
-breakdown: "+1 Wonder · Mount Olympus", "+2 Wonder · Etemenanki (its walls)".
-
-### 10.3 Computer players
-Attacking a wonder scores +0.10.
+Every pantheon's wonder once stood in its first player's land, with its power for whoever held it. They were taken
+out: they crowded the map, repeated when two players shared a pantheon, and played like one more god's boon. The
+id `wonders` is no longer a mechanic; a saved choice naming it is ignored (`Mechanics.rules_from`).
 
 ---
 
@@ -373,7 +364,7 @@ Cumulative: every campaign keeps what earlier ones taught.
 | 5 | The Middle Kingdom | Rites | + rites |
 | 6 | The Jaguar's Jungle | Ages | + ages |
 | 7 | The Crossroads | Forged dice | + forge |
-| 8 | The Great Ocean | Wonders; battle 6 on an Epic board | all |
+| 8 | The Great Ocean | battle 6 on an Epic board | all |
 
 (`Mechanics.CAMPAIGN_INTRO`; a mechanic turned off by its kill switch is skipped.)
 
@@ -390,11 +381,9 @@ Cumulative: every campaign keeps what earlier ones taught.
 
 From campaign 7 on, every battle has the full calendar.
 
-### 12.3 Sites on the campaign boards
-Every board of campaigns 2–8 carries its holy sites in its board file (`"sites": {"<territory>": "<kind>"}`), placed
-by `tools/place_campaign_sites.gd` with the same rule as random realms (§3.2), seeded by the battle. The board's cells
-are not changed. A battle may name sites at chosen places in its recipe (`"sites": [{"kind": "temple", "at": [u, v]}]`);
-the tool puts them on the territory nearest that point first. The Oracle is placed only on the fog battle (battle 4).
+### 12.3 Sacred grounds on the campaign boards
+The boards carry no sites: every battle places its grounds as a random war does (§3.2), after the regions are dealt,
+so each side's Temple ground is in its own region. The Oracle's ground appears only on the fog battle (battle 4).
 
 ### 12.4 The Epic finale
 *The Hook of Māui* (Great Ocean, battle 6) is baked as an Epic board (64 territories) from the same recipe.
@@ -410,9 +399,62 @@ says how far it runs.
 
 - **Tips:** at the start of a war, a page explains each mechanic in play that the player has not been taught yet
   (once per mechanic; `GameSettings.seen_tips`; Settings can show them again).
-- **Status line:** the age, the calendar, the omen and the Oracle in the HUD line; hovering a territory names its
-  site, wonder or champion die and their rules; every rite, forged die, march and age change is said as it happens.
+- **The territory card:** hovering or selecting a territory describes everything on it (§13.1).
+- **Status line:** the Oracle in the HUD line; every rite, forged die, march and age change is said as it happens.
 - **Help:** one section per mechanic, the same text as the tips (`Mechanics.TEXT`).
+
+### 13.1 Seeing the mechanics
+
+The map carries no labels, emblems or badges: it shows only land, buildings and dice. Everything is described
+in one place, the territory card, and the world's state sits in the top bar.
+
+- **Sacred grounds are different land:** a fixed shape (an oval, a lozenge or a cushion, §3.2), standing higher
+  than the land around it, its ground its holder's colour like any land (no paving, which hid the borders and the
+  colour).
+- **Buildings.** The Temple, the realm's own, stands a little left of its ground's middle with the dice to its right;
+  the Oracle, the white tower of Delphi on every map, in the very middle of its ground. A ground with nothing built
+  on it shows a low stone foundation there. The pictures are `assets/buildings/<realm>/1.png` (art prompts 16) and
+  `assets/buildings/oracle.png` (a copy of the Greek row's 2), two cells wide (the Oracle's tower 1.4); the game
+  draws a building in blocks of stone if its picture is missing.
+- **Buildings never cover dice.** The building's and the dice's places on a ground are fixed apart
+  (`HolySites.STACK_AT`), and a neighbouring stack whose dice a building would hide (standing behind its picture), or that would
+  stand on a ground's stack, moves to the deepest cell of its own territory that is in the clear, so it stays well
+  inside its land (`RealmView._clear_stacks`, `territory_anchor`). Every other stack stands on its territory's
+  deepest cell. Buildings and stacks
+  are drawn together, back to front.
+- **Champion dice in the stack.** The top die of the stack's front column is the champion: the hero's die shows
+  their portrait on a gold face (`DiceArt.hero_skin`); a forged die is plain bronze or fury red.
+- **The territory card** (`presentation/territory_card.gd`), over the map's lower left corner while a territory is
+  hovered or selected: its holder and dice, then one row per thing on it, each with its picture, its name and
+  what it does:
+  - the sacred ground: the site standing on it, or what its holder may build there and for how much;
+  - the hero (level, bonus, battles to the next level) or forged die;
+  - a ward.
+
+  A plain territory shows no card. Under fog, an unseen territory's card shows only its site (they are
+  known to all), not its holder, dice or champion.
+- **The top bar.** The Leave button is an icon in the left corner. In the right corner are two chips: the age's
+  emblem with the round, and the omen's emblem. Either one opens the **world panel** (`presentation/world_panel.gd`)
+  over the map's upper right corner, and a click closes it. The panel holds:
+  - the age that rules, with its emblem, name and rule, and the round, the next age and the end;
+  - the calendar: the ages as coloured stretches of rounds, a marker on the round now, the flood's line and the
+    end's emblem (its tooltip spells out the whole calendar);
+  - this round's omen, with its emblem and rule.
+
+  The players' list keeps its full height. The age and the omen tint the land: warm in the first age, cool in the
+  second, bronze in the third, grey in the last. A Blood Moon reddens it and an Eclipse darkens it.
+- **The buttons** under the map are icons in groups, each with a badge:
+  - the miracles (the god's portrait, with the cost);
+  - the myth: Build (the cost; lit when a ground of the player's can be built on), Rites (the number owned), Forge
+    (the cost) and Hero (the level, or "–" when fallen);
+  - the views: Players (only when the side panel is hidden) and Re-centre.
+
+  End turn keeps its text. Each icon's tooltip says what it does and costs.
+- **Announcements:** a new age, the flood, an omen and the calendar's end show their emblem large, with what they
+  do on a dark plate under it. The flood flashes every stack it strikes in blue.
+- **Battles:** every bonus is a chip: the emblem of its source (the god's portrait, the hero, the age,
+  the omen or the rite), its value and its name. The chips count into the total one by one, after
+  the dice.
 
 ---
 
@@ -438,16 +480,15 @@ Classic and Mythic, the baselines, are measured over 1200 wars (a first-mover ra
 | First mover | wins of the player moving first (4 players; fair 25%) | 18–32% in every configuration |
 | God spread | standard deviation of the gods' win ratios | at most 1.25× Classic's |
 | Comebacks | wars won by a player who was not leading in lands at round 5 | informational |
-| Land leader | win ratio of the player with the most land at round 5 | the baseline for sites and wonders |
-| Sites | win ratio of the player holding the most sites at round 6, per kind of site | ≤ 1.15× the land leader's |
+| Land leader | win ratio of the player with the most land at round 5 | the baseline for sites |
+| Sites | Temples built and razed per war; win ratio of a player with a Temple standing at round 6 (and of the one with the most sites standing) | a Temple ≤ 1.0× the land leader's |
 | Heroes | average final level; win ratio of the highest-level hero at round 8 | level 2.0–3.2; ratio ≤ 1.8 |
 | Rites | rites bought per player; win ratio per main branch | 3–6 per player; each branch 0.8–1.25 |
 | Ages | share of wars decided by the calendar; dice lost to the flood; the longest wars | 10–40%; 90th percentile ≥ 25% shorter |
 | Forge | dice forged per player, bronze vs fury | informational |
-| Wonders | wonders changing hands; win ratio of a player holding a captured wonder at round 8 | ≤ 1.0× the land leader's |
 
 Why a baseline: whoever is ahead holds more of everything, so "the holder of X wins 2.5×" says little alone. In every
-configuration the player with the most land at round 5 already wins 2.4–2.9× their share; a site or a wonder is too
+configuration the player with the most land at round 5 already wins 2.4–2.9× their share; a site is too
 strong only if holding it wins clearly more than leading in land does. (The first targets were absolute, 1.0–1.6 for
 sites and ≤ 2.0 for wonders; the first run showed them to measure being ahead, not the mechanic.)
 
@@ -469,7 +510,7 @@ Still outside a target:
   longest wars instead (90th percentile −32%) and decides a third of them. The target is kept to show it.
 
 `tests/sim_test.gd` also plays a quarter of its wars with the Mythic rules and checks the rule invariants with them
-(dice within each territory's cap, at most one champion die per stack, sites and wonders on real territories, every
+(dice within each territory's cap, at most one champion die per stack, sites on real territories, every
 war ends).
 
 ---
@@ -479,33 +520,41 @@ war ends).
 | File | What |
 |---|---|
 | `core/mechanics.gd` | the switches: ids, names, texts, presets, kill switches, campaign intros, `rules_for_campaign` |
-| `core/holy_sites.gd` | site kinds, names by realm, placement and the fair deal |
+| `core/holy_sites.gd` | site kinds, costs, names by realm, where the grounds go and their fixed shapes (`shape_grounds`) |
 | `core/omens.gd` | the omens and their draw |
 | `core/ages.gd` | the ages, the calendar, names by realm |
 | `core/heroes.gd` | the heroes and their levels |
 | `core/rites.gd` | the tree of rites |
 | `core/forge.gd` | the forged dice and their faces |
-| `core/wonders.gd` | the wonders, their powers and placement |
-| `core/match_state.gd` | the rules: `rules`, `sites`, `wonders`, champion dice, effect parts, round start, the new actions (`buy_rite`, `forge`, `march`) |
+| `core/match_state.gd` | the rules: `rules`, `sites` (grounds), `built` and `ground_centres`, champion dice, effect parts, round start, the new actions (`build`, `buy_rite`, `forge`, `march`) |
 | `core/dice_odds.gd` | exact chances with champion dice |
-| `ai/ai_player.gd` | `choose_action` (miracle, rite, forge, march, attack) and `play_turn` |
-| `presentation/…` | New War's Rules option and Custom page, the HUD line, the Rites / Forge / Hero buttons and pages, map emblems and auras, battle panel champion dice, banners, tips, Help |
+| `ai/ai_player.gd` | `choose_action` (miracle, build, rite, forge, march, attack) and `play_turn` |
+| `presentation/map/realm_view.gd` | raised site land, the white band around the player's lands, the buildings, champion dice in the stacks, the world tint (§13.1) |
+| `presentation/map/dice_art.gd` | the dice atlas, with a hero's portrait face per pantheon |
+| `presentation/territory_card.gd` | the card describing a territory (§13.1) |
+| `presentation/world_panel.gd` | the age, the calendar and the omen, opened from the top bar's chips (§13.1) |
+| `presentation/action_button.gd` | the icon buttons with a badge |
+| `presentation/battle_panel.gd` | the bonus chips counted into the totals, champion dice |
+| `presentation/…` | New War's Rules option and Custom page, the Build / Rites / Forge / Hero buttons and pages, banners, tips, Help |
 | `tests/mechanics_sim.gd`, `tools/run_mechanics_sim.py` | the measurement (§14) |
-| `tools/place_campaign_sites.gd` | the sites of the campaign boards (§12.3) |
-| `docs/art_prompts/11_…`–`15_…` | the art still to make (§16) |
+| `docs/art_prompts/11_…`–`16_…` | the art (§16) |
 
 ## 16. Art
-Everything is drawn in code until its pictures exist; the prompts are in `docs/art_prompts/` (57 prompts). Each
-picture is optional: `tools/prepare_assets.py generated` cuts it into the game's assets when it exists
-(`OPTIONAL` in `tools/generated_art.py`), and the game uses it from then on.
+The pictures of prompts 11, 12 and 14–16 are in the game (the wonders' of 13 and 16 are no longer used). The game still draws its own emblem for
+anything whose picture is missing, so a mechanic never depends on its art. The sources are sorted into one folder per
+prompt file under the art folder (`holy_sites/`, `heroes/`, `wonders/`, `ages_omens/`, `forged_dice_rites/`,
+`buildings/`), keep the
+generator's names, and are listed in `MYTHIC` in `tools/generated_art.py`; to make the assets again:
+`python tools/prepare_assets.py mythic --source=D:/assets/images/dice-wars`.
 
 | Prompts | Pictures | Becomes | Used by |
 |---|---|---|---|
-| 11 holy sites | 9 (a row of 5 per realm) | `assets/sites/<realm>/1-5.png` | the map's site emblems |
+| 11 holy sites | 9 (a row of 5 per realm; the Temple's 1 is used, and the Indian 5 as `assets/sites/oracle.png`) | `assets/sites/<realm>/1-5.png` | the territory card, the Build button |
 | 12 heroes | 9 portraits | `assets/heroes/<pantheon>.jpg` | the Hero button (`Heroes.portrait_path`) |
-| 13 wonders | 9 | `assets/wonders/<pantheon>.png` | the map's wonder emblem |
+| 13 wonders | 9 | `assets/wonders/<pantheon>.png` | no longer used (§10) |
 | 14 ages and omens | 9 rows of 6 + 9 icons | `assets/ages/<realm>/1-6.png`, `assets/omens/<id>.png` | the banners |
-| 15 forged dice and rites | 9 pairs + 3 rows of 4 | `assets/forge/<pantheon>/1-2.png`, `assets/rites/<branch>/1-4.png` | map badges and battle dice; the rites tree |
+| 15 forged dice and rites | 9 pairs + 3 rows of 4 | `assets/forge/<pantheon>/1-2.png`, `assets/rites/<branch>/1-4.png` | the Forge button and card, battle dice; the rites tree |
+| 16 buildings | 9 (a row of 3 per realm: the Temple's 1 is used, the Greek 2 as `assets/buildings/oracle.png`; 3, the wonder, no longer) | `assets/buildings/<realm>/1-3.png` | the buildings on the map |
 
 ## 17. Not in this version
 - Online play with these mechanics (the Go server runs Classic).

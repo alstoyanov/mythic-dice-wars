@@ -4,7 +4,7 @@ extends PanelContainer
 ## reinforcement they would get (largest region), reserve and favour (and in round 1 their head start). The player whose turn it is is
 ## framed; an eliminated player is dimmed. Hovering a god's portrait explains their powers; clicking
 ## it asks for the god's page (god_pressed). With the mythic mechanics (docs/MECHANICS.md) a line more:
-## the hero's level, the rites, the holy sites and the wonders held.
+## the hero's level, the rites, the holy sites held.
 ##
 ## The rows are built once (again only if the players or their gods change); update() only changes
 ## their texts and looks, so it costs next to nothing after every battle (a phone notices).
@@ -14,6 +14,7 @@ signal god_pressed(god_id: String)
 const PORTRAIT := 34.0
 
 var _list: VBoxContainer
+var footer: VBoxContainer  ## under the players: the world of the war (WorldPanel), when it is docked here
 var viewer: int = -1  ## under fog of war, whose eyes: the other players' dice are not shown
 var _portraits: Dictionary = {}  ## god id -> Texture2D
 var _rows: Array[_Row] = []
@@ -46,9 +47,15 @@ class _Row:
 func _init() -> void:
 	theme_type_variation = "TopBar"
 	custom_minimum_size = Vector2(250, 0)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	add_child(column)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	add_child(scroll)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(scroll)
+	footer = VBoxContainer.new()
+	column.add_child(footer)
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", 6)
@@ -120,18 +127,13 @@ static func _mythic_text(state: MatchState, p: MatchState.PlayerState) -> Array:
 		parts.append("%d rite%s" % [p.rites.size(), "" if p.rites.size() == 1 else "s"])
 		tip.append("Rites: " + ", ".join(p.rites.map(func(id: String) -> String: return Rites.rite(id)["name"])))
 	var held: Array[String] = []
-	for t: int in state.sites:
+	for t: int in state.built:
 		if state.owners[t] == p.index:
 			held.append(HolySites.KIND_NAMES[state.sites[t]])
 	if not held.is_empty():
 		held.sort()
 		parts.append(", ".join(held))
-		tip.append("Holy sites held: " + ", ".join(held))
-	for t: int in state.wonders:
-		if state.owners[t] == p.index:
-			var w := Wonders.wonder(state.wonders[t])
-			parts.append("★ " + w["name"])
-			tip.append("%s: %s" % [w["name"], w["text"]])
+		tip.append("Holy sites standing: " + ", ".join(held))
 	return [" · ".join(parts), "
 ".join(tip)]
 

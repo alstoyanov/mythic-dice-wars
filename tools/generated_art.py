@@ -28,6 +28,12 @@ Kinds of cutting:
   pieces:<n>               n objects side by side on white (obstacle pieces): each cut out on its own, left
                            to right, saved as 1.png ... n.png next to the target (at most 256 pixels high)
   pieces:<n>:mist          the same, with the pale grey (mist, smoke) made see-through
+  pieces:<n>:from=<k>:h=<px>:keep=<m>
+                           options (any order, with or without mist): number the files from k (k.png ...
+                           k+n-1.png, so two pictures can fill one folder); at most <px> high, not 256;
+                           save only the first m pieces (the rest of the sheet is no longer used)
+  slices:<n>               n icons in a row cut into n equal columns, every part of each kept (an icon made of
+                           separate shapes, like the choir of Temple Choirs)
   appicon:<x0,y0,x1,y1,r>:<side>
                            the app icon: the generator paints the rounded square on a background, so the
                            square (box x0..x1, y0..y1 in the source, corner radius r) is cut out, its
@@ -87,26 +93,82 @@ MISTY_STYLES = ["mountains_karst", "mountains_volcanic"]  # mist around the pill
 # The campaigns (docs/art_prompts/10_campaigns.md): campaigns/<id>/map.jpg and scene.jpg.
 CAMPAIGNS = ["long_winter", "two_lands", "between_rivers", "ganga", "middle_kingdom", "jaguar_jungle", "crossroads",
              "great_ocean"]
-# The mythic mechanics (docs/art_prompts/11-15): per realm, or shared.
-REALMS = ["greek", "norse", "egyptian", "mesopotamian", "indian", "chinese", "mayan", "yoruba", "polynesian"]
-OMENS = ["clear", "blood_moon", "still_earth", "bountiful_year", "lean_year", "eclipse", "favourable_winds", "harvest_moon",
-         "comet"]
-RITE_BRANCHES = ["war", "hearth", "mysteries"]
 # Pictures that may not exist yet: made when they do, skipped quietly when not.
 OPTIONAL = {
-    **{f"sites/{r}.jpg": (f"sites/{r}/1.png", "pieces:5") for r in REALMS},
-    **{f"heroes/{r}.jpg": (f"heroes/{r}.jpg", "picture:768") for r in REALMS},
-    **{f"wonders/{r}.jpg": (f"wonders/{r}.png", "icon") for r in REALMS},
-    **{f"ages/{r}.jpg": (f"ages/{r}/1.png", "pieces:6") for r in REALMS},
-    **{f"omens/{o}.jpg": (f"omens/{o}.png", "icon") for o in OMENS},
-    **{f"forge/{r}.jpg": (f"forge/{r}/1.png", "pieces:2") for r in REALMS},
-    **{f"rites/{b}.jpg": (f"rites/{b}/1.png", "pieces:4") for b in RITE_BRANCHES},
     **{f"obstacles/{st}.jpg": (f"obstacles/{st}/1.png", "pieces:4" + (":mist" if st in MISTY_STYLES else ""))
        for st in OBSTACLE_STYLES},
     **{f"campaigns/{c}/{part}.jpg": (f"campaigns/{c}/{part}.jpg", "picture:1600") for c in CAMPAIGNS
        for part in ("map", "scene")},
 }
 
+# The mythic mechanics' art (docs/art_prompts/11-15), sorted into one folder per prompt file under the source root.
+MYTHIC = {
+    # 11: a row of five per realm (temple, forge, sanctuary, gate, oracle): only the Temple is kept. The one
+    # Oracle emblem, assets/sites/oracle.png, was cut once from the Indian sheet and is kept in git.
+    f"holy_sites/{G}63v8yt63v8yt63v8.jpg": ("sites/mayan/1.png", "pieces:5:keep=1"),
+    f"holy_sites/{G}6odeio6odeio6ode.jpg": ("sites/mesopotamian/1.png", "pieces:5:keep=1"),
+    f"holy_sites/{G}8fraqr8fraqr8fra.jpg": ("sites/yoruba/1.png", "pieces:5:keep=1"),
+    f"holy_sites/{G}c6f4qqc6f4qqc6f4.jpg": ("sites/egyptian/1.png", "pieces:5:keep=1"),
+    f"holy_sites/{G}iztljtiztljtiztl.jpg": ("sites/chinese/1.png", "pieces:5:keep=1"),
+    f"holy_sites/{G}pl3kpipl3kpipl3k.jpg": ("sites/norse/1.png", "pieces:5:keep=1"),
+    f"holy_sites/{G}u3dgxu3dgxu3dgxu.jpg": ("sites/polynesian/1.png", "pieces:5:keep=1"),
+    f"holy_sites/{G}uh2wbruh2wbruh2w.jpg": ("sites/greek/1.png", "pieces:5:keep=1"),
+    f"holy_sites/{G}vih2ovvih2ovvih2.jpg": ("sites/indian/1.png", "pieces:5:keep=1"),
+    # 12: hero portraits
+    f"heroes/{G}1w9bd91w9bd91w9b.jpg": ("heroes/mesopotamian.jpg", "picture:768"),
+    f"heroes/{G}7mkztk7mkztk7mkz.jpg": ("heroes/polynesian.jpg", "picture:768"),
+    f"heroes/{G}bydzb7bydzb7bydz.jpg": ("heroes/yoruba.jpg", "picture:768"),
+    f"heroes/{G}gb79mvgb79mvgb79.jpg": ("heroes/indian.jpg", "picture:768"),
+    f"heroes/{G}kuhgv7kuhgv7kuhg.jpg": ("heroes/greek.jpg", "picture:768"),
+    f"heroes/{G}ma2smzma2smzma2s.jpg": ("heroes/chinese.jpg", "picture:768"),
+    f"heroes/{G}pcqqbcpcqqbcpcqq.jpg": ("heroes/egyptian.jpg", "picture:768"),
+    f"heroes/{G}rga4y1rga4y1rga4.jpg": ("heroes/norse.jpg", "picture:768"),
+    f"heroes/{G}u8ie7mu8ie7mu8ie.jpg": ("heroes/mayan.jpg", "picture:768"),
+    # 13: the wonders (taken out of the game, docs/MECHANICS.md §10): their pictures are no longer made
+    # 14: a row of six per realm (four ages, the flood, the end); the omens
+    f"ages_omens/{G}3fuvfa3fuvfa3fuv.jpg": ("ages/greek/1.png", "pieces:6"),
+    f"ages_omens/{G}4e4jri4e4jri4e4j.jpg": ("ages/indian/1.png", "pieces:6"),
+    f"ages_omens/{G}lvs4q7lvs4q7lvs4.jpg": ("ages/mayan/1.png", "pieces:6"),
+    f"ages_omens/{G}m7c5nhm7c5nhm7c5.jpg": ("ages/egyptian/1.png", "pieces:6"),
+    f"ages_omens/{G}o85afho85afho85a.jpg": ("ages/mesopotamian/1.png", "pieces:6"),
+    f"ages_omens/{G}pl0pzfpl0pzfpl0p.jpg": ("ages/polynesian/1.png", "pieces:6"),
+    f"ages_omens/{G}q2bkabq2bkabq2bk.jpg": ("ages/chinese/1.png", "pieces:6"),
+    f"ages_omens/{G}rjep7lrjep7lrjep.jpg": ("ages/yoruba/1.png", "pieces:6"),
+    f"ages_omens/{G}xbzkg6xbzkg6xbzk.jpg": ("ages/norse/1.png", "pieces:6"),
+    f"ages_omens/{G}3q9sw3q9sw3q9sw3.jpg": ("omens/comet.png", "icon"),
+    f"ages_omens/{G}4fkwps4fkwps4fkw.jpg": ("omens/blood_moon.png", "icon"),
+    f"ages_omens/{G}6ft9166ft9166ft9.jpg": ("omens/still_earth.png", "icon"),
+    f"ages_omens/{G}7umqxt7umqxt7umq.jpg": ("omens/bountiful_year.png", "icon"),
+    f"ages_omens/{G}cdbeh4cdbeh4cdbe.jpg": ("omens/clear.png", "icon"),
+    f"ages_omens/{G}kc5pldkc5pldkc5p.jpg": ("omens/favourable_winds.png", "icon"),
+    f"ages_omens/{G}m27z8im27z8im27z.jpg": ("omens/lean_year.png", "icon"),
+    f"ages_omens/{G}xk2genxk2genxk2g.jpg": ("omens/harvest_moon.png", "icon"),
+    f"ages_omens/{G}z2gwd3z2gwd3z2gw.jpg": ("omens/eclipse.png", "icon"),
+    # 15: a bronze and a fury die per pantheon; a row of four rites per branch
+    f"forged_dice_rites/{G}3tqai3tqai3tqai3.jpg": ("forge/mesopotamian/1.png", "pieces:2"),
+    f"forged_dice_rites/{G}5srcps5srcps5src.jpg": ("forge/chinese/1.png", "pieces:2"),
+    f"forged_dice_rites/{G}a3hktba3hktba3hk.jpg": ("forge/norse/1.png", "pieces:2"),
+    f"forged_dice_rites/{G}anaoimanaoimanao.jpg": ("forge/polynesian/1.png", "pieces:2"),
+    f"forged_dice_rites/{G}bnarw2bnarw2bnar.jpg": ("forge/mayan/1.png", "pieces:2"),
+    f"forged_dice_rites/{G}cmsnpucmsnpucmsn.jpg": ("forge/greek/1.png", "pieces:2"),
+    f"forged_dice_rites/{G}iydmgdiydmgdiydm.jpg": ("forge/egyptian/1.png", "pieces:2"),
+    f"forged_dice_rites/{G}m666ogm666ogm666.jpg": ("forge/indian/1.png", "pieces:2"),
+    f"forged_dice_rites/{G}sysocvsysocvsyso.jpg": ("forge/yoruba/1.png", "pieces:2"),
+    f"forged_dice_rites/{G}fox1c0fox1c0fox1.jpg": ("rites/hearth/1.png", "pieces:4"),
+    f"forged_dice_rites/{G}gmn7fygmn7fygmn7.jpg": ("rites/mysteries/1.png", "slices:4"),
+    f"forged_dice_rites/{G}ikcldoikcldoikcl.jpg": ("rites/war/1.png", "pieces:4"),
+    # 16: the buildings on the map, a row of three per realm (the Temple, an Oracle, a wonder): only the Temple is
+    # kept. The one Oracle, assets/buildings/oracle.png, was cut once from the Greek sheet and is kept in git.
+    f"buildings/{G}9fke3s9fke3s9fke.jpg": ("buildings/yoruba/1.png", "pieces:3:h=512:keep=1"),
+    f"buildings/{G}ade7jaade7jaade7.jpg": ("buildings/indian/1.png", "pieces:3:h=512:keep=1"),
+    f"buildings/{G}j5xlqij5xlqij5xl.jpg": ("buildings/norse/1.png", "pieces:3:h=512:keep=1"),
+    f"buildings/{G}ln4d04ln4d04ln4d.jpg": ("buildings/mayan/1.png", "pieces:3:h=512:keep=1"),
+    f"buildings/{G}ocrgovocrgovocrg.jpg": ("buildings/polynesian/1.png", "pieces:3:h=512:keep=1"),
+    f"buildings/{G}oripoooripooorip.jpg": ("buildings/greek/1.png", "pieces:3:h=512:keep=1"),
+    f"buildings/{G}x8sghhx8sghhx8sg.jpg": ("buildings/egyptian/1.png", "pieces:3:h=512:keep=1"),
+    f"buildings/{G}xih0tfxih0tfxih0.jpg": ("buildings/mesopotamian/1.png", "pieces:3:h=512:keep=1"),
+    f"buildings/{G}xlfxxmxlfxxmxlfx.jpg": ("buildings/chinese/1.png", "pieces:3:h=512:keep=1"),
+}
 # source (relative to Godot/assets/images/dice-wars) -> (target relative to assets/, kind)
 GENERATED = {
     # Dice towers, one per pantheon
@@ -158,10 +220,10 @@ def _shape_mask(a: np.ndarray, white: int = 244) -> np.ndarray:
     return a.min(axis=2) < white
 
 
-def _cutout(img: Image.Image, white: int = 246, no_white: bool = False) -> Image.Image:
+def _cutout(img: Image.Image, white: int = 246, no_white: bool = False, keep_all: bool = False) -> Image.Image:
     """Removes the white around an object: only near-white pixels connected to the picture's edge go, so
     white marble inside the object stays. The 2-pixel rim is softened (white turned into transparency),
-    and only the largest piece is kept."""
+    and only the largest piece is kept (every piece with keep_all)."""
     a = _rgb(img)
     light = a.min(axis=2) >= white
     labels, _n = ndimage.label(light)
@@ -169,7 +231,7 @@ def _cutout(img: Image.Image, white: int = 246, no_white: bool = False) -> Image
     bg = np.isin(labels, edge[edge > 0])
     obj = ~bg
     lab, n = ndimage.label(obj)
-    if n > 1:
+    if n > 1 and not keep_all:
         sizes = ndimage.sum(obj, lab, range(1, n + 1))
         obj = lab == (int(np.argmax(sizes)) + 1)
         obj = ndimage.binary_fill_holes(obj)
@@ -339,7 +401,11 @@ def process(src: Path, dst: Path, kind: str) -> None:
         canvas.paste(inner, (offset, offset), mask)
         canvas.resize((int(side), int(side)), Image.LANCZOS).convert("RGBA").save(dst, optimize=True)
     elif kind.startswith("pieces:"):
-        n = int(kind.split(":")[1])
+        opts = kind.split(":")
+        n = int(opts[1])
+        first = next((int(o[5:]) for o in opts[2:] if o.startswith("from=")), 1)
+        tall = next((int(o[2:]) for o in opts[2:] if o.startswith("h=")), 256)
+        keep = next((int(o[5:]) for o in opts[2:] if o.startswith("keep=")), n)
         small = _fit(img.convert("RGB"), 2048)
         a = _rgb(small)
         light = a.min(axis=2) >= 240
@@ -349,17 +415,26 @@ def process(src: Path, dst: Path, kind: str) -> None:
         sizes = ndimage.sum(np.ones(objects.shape), objects, range(1, count + 1))
         biggest = sorted(np.argsort(sizes)[::-1][:n] + 1,
                          key=lambda i: ndimage.center_of_mass(objects == i)[1])  # left to right
-        for k, i in enumerate(biggest, start=1):
+        for k, i in enumerate(biggest[:keep], start=1):
             ys, xs = np.nonzero(objects == i)
             pad = 6
             box = (max(0, xs.min() - pad), max(0, ys.min() - pad), min(a.shape[1], xs.max() + pad + 1),
                    min(a.shape[0], ys.max() + pad + 1))
             piece = _cutout(small.crop(box))
-            if kind.endswith(":mist"):
+            if "mist" in opts:
                 piece = _mist(piece)
+            if piece.size[1] > tall:
+                piece = piece.resize((round(piece.size[0] * tall / piece.size[1]), tall), Image.LANCZOS)
+            piece.save(dst.parent / f"{first + k - 1}.png", optimize=True)
+    elif kind.startswith("slices:"):  # n icons in a row, some made of separate parts: equal columns, all parts kept
+        n = int(kind.split(":")[1])
+        small = _fit(img.convert("RGB"), 2048)
+        step = small.width / n
+        for k in range(n):
+            piece = _cutout(small.crop((round(k * step), 0, round((k + 1) * step), small.height)), keep_all=True)
             if piece.size[1] > 256:
                 piece = piece.resize((round(piece.size[0] * 256 / piece.size[1]), 256), Image.LANCZOS)
-            piece.save(dst.parent / f"{k}.png", optimize=True)
+            piece.save(dst.parent / f"{k + 1}.png", optimize=True)
     elif kind.startswith("empty:"):
         n = int(kind.split(":")[1])
         Image.new("RGBA", (n, n), (0, 0, 0, 0)).save(dst, optimize=True)
@@ -367,10 +442,27 @@ def process(src: Path, dst: Path, kind: str) -> None:
         raise ValueError(kind)
 
 
-def prepare(source_root: Path, project_assets: Path) -> list[Path]:
+def _source(root: Path, rel: str) -> Path:
+    """A source picture: under the root, or under root/done (where pictures already made into assets are kept)."""
+    src = root / rel
+    return src if src.exists() or not (root / "done" / rel).exists() else root / "done" / rel
+
+
+def prepare(source_root: Path, project_assets: Path, only_mythic: bool = False) -> list[Path]:
     made = []
+    for rel, (target, kind) in MYTHIC.items():
+        src = _source(source_root, rel)
+        if not src.exists():
+            print("missing", src)
+            continue
+        dst = project_assets / target
+        process(src, dst, kind)
+        made.append(dst)
+    if only_mythic:
+        print("mythic art:", len(made), "files")
+        return made
     for rel, (target, kind) in GENERATED.items():
-        src = source_root / rel.split("#")[0]  # "#..." tells apart two assets made from one source
+        src = _source(source_root, rel.split("#")[0])  # "#..." tells apart two assets made from one source
         if not src.exists():
             print("missing", src)
             continue
@@ -378,7 +470,7 @@ def prepare(source_root: Path, project_assets: Path) -> list[Path]:
         process(src, dst, kind)
         made.append(dst)
     for rel, (target, kind) in OPTIONAL.items():
-        src = source_root / rel
+        src = _source(source_root, rel)
         if src.exists():
             dst = project_assets / target
             process(src, dst, kind)

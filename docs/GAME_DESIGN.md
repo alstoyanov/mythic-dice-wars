@@ -106,7 +106,7 @@ The core mechanic belongs to a well-loved genre: territory dice battles, with ri
 - Two territories are **neighbours** when any of their cells share an edge. Water separates nothing: there is only one island, and every territory can be reached.
 - Sizes: **Small 18**, **Medium 28**, **Large 40** territories.
 - The island's outline follows the screen. A wide screen gets a wide island (aspect about 1.7) and a phone held upright gets a tall one (about 0.85). The map then fills the screen without scrolling.
-- Generation: a noisy ellipse of land (only its largest connected part is kept), seeds spread by farthest-point sampling, then territories grow from the seeds one cell at a time. Usually the smallest territory grows next, so sizes stay even. Every territory also gets a random **elevation** of 0–2 steps (looks only). Same seed → same map.
+- Generation: a noisy ellipse of land (only its largest connected part is kept), seeds spread by farthest-point sampling, then territories grow from the seeds one cell at a time. Usually the smallest territory grows next, so sizes stay even. When a war begins the territories are made rounder: border cells pass to a neighbour while that shortens the borders or evens out the sizes (`RealmMap.compact`), so no territory is a thin strip and its dice stand well inside it. Every territory also gets a random **elevation** of 0–2 steps (looks only). Same seed → same map.
 - **Obstacles** (the campaigns' designed boards only, [CAMPAIGNS.md](CAMPAIGNS.md) §4): mountains, forests, rivers, swamps, canyons, lava and dunes are cells of land that belong to no territory, so the lands on either side are not neighbours. The boards are designed so that every territory can still be reached, through passes and fords.
 
 ### 4.2 Setup [POC]
@@ -416,8 +416,8 @@ A **hand-painted diorama**: a floating island of raised land, seen from a fixed 
 
 ### 8.2 The map [POC → MVP]
 **Now (POC, all drawn in code):**
-- Each cell is a raised block: a top diamond in the owner's colour (60% player colour over the realm's ground colour, with ±4.5% brightness noise per cell) and two cliff faces in the realm's cliff colour, darkening downwards.
-- Territory borders are dark lines on the top faces, the coast is a light rim, and the selection is outlined in gold. Elevation gives every territory its own plateau.
+- Each cell is a raised block: a top diamond in the owner's colour (72% player colour over the realm's ground colour, with ±4.5% brightness noise per cell) and two cliff faces in the realm's cliff colour, darkening downwards.
+- Territory borders are dark lines on the top faces, the coast is a light rim, and the selection is outlined in gold. The player's own lands carry a white band inside their outer border (`RealmView.me`, rebuilt when they change hands), and their dice counts a white ring, so they are found at a glance among many colours. Elevation gives every territory its own plateau.
 - Draw order: cells sorted back to front by their screen position (y, then x). Dice stacks are drawn after the terrain, also back to front.
 - Both boards share one drawing routine: a cell is its top outline (a diamond, or a hexagon flattened to 62%), the edges facing the camera become cliffs (2 for a diamond, 3 for a hexagon, each shaded by direction), and every edge knows which neighbour lies across it, for borders and the coast.
 - A soft shadow of the island falls on the backdrop.
@@ -556,7 +556,7 @@ All strings go through `tr()` (as in Chasm of Knights). Planned first languages:
 
 | Mode | Description | Status |
 |---|---|---|
-| **Skirmish (New War)** | Free choice of pantheon, gods and options vs. 1–7 computer rivals. **Rules:** Classic, Mythic (every mythic mechanic) or Custom (any of them): holy sites, omens, heroes, rites, ages of the war, forged dice and wonders, and an Epic realm size; see [MECHANICS.md](MECHANICS.md). | [POC] |
+| **Skirmish (New War)** | Free choice of pantheon, gods and options vs. 1–7 computer rivals. **Rules:** Classic, Mythic (every mythic mechanic) or Custom (any of them): holy sites, omens, heroes, rites, ages of the war and forged dice, and an Epic realm size; see [MECHANICS.md](MECHANICS.md). | [POC] |
 | **Quick War** | One tap: last choices, new map. | [POC] |
 | **Hotseat** | 2–8 humans (and computers) on one device. A "pass the device" screen hides nothing (no fog), but it marks whose turn it is. | [MVP] |
 | **Daily Omen** | A seeded map + fixed gods per day, with a score (rounds to victory, territories lost). Shareable result line. | [MVP] |

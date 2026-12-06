@@ -19,12 +19,16 @@ the campaigns' obstacles (mountains, forests) can take painted pieces, as they a
 | [10_campaigns.md](10_campaigns.md) | a painted map and a story picture per campaign | 16 |
 | [11_holy_sites.md](11_holy_sites.md) | the holy sites' emblems: a row of five per realm | 9 |
 | [12_heroes.md](12_heroes.md) | a portrait of each pantheon's hero | 9 |
-| [13_wonders.md](13_wonders.md) | each pantheon's wonder, as a star emblem | 9 |
+| [13_wonders.md](13_wonders.md) | each pantheon's wonder, as a star emblem (no longer used: the wonders were taken out) | 9 |
 | [14_ages_omens.md](14_ages_omens.md) | the ages, flood and end of each realm (a row of six); the nine omens | 18 |
 | [15_forged_dice_rites.md](15_forged_dice_rites.md) | the bronze and fury dice of each pantheon; the rites' icons | 12 |
+| [16_buildings.md](16_buildings.md) | the Temple, the Oracle and the wonder as buildings on the map, one picture of three per realm | 9 |
 
-Files 11–15 are the art of the mythic mechanics (docs/MECHANICS.md §16). The game draws all of it in code until the
-pictures exist, and picks each up as soon as `python tools/prepare_assets.py generated` has cut it.
+Files 11–16 are the art of the mythic mechanics (docs/MECHANICS.md §16): **all made and in the game**. The sources
+are in `holy_sites/`, `heroes/`, `wonders/`, `ages_omens/`, `forged_dice_rites/` and `buildings/` under the art folder
+(`D:/assets/images/dice-wars`), with the generator's names, listed in `MYTHIC` in `tools/generated_art.py`. To make the
+assets again: `python tools/prepare_assets.py mythic --source=D:/assets/images/dice-wars`. Art already made into
+assets can be kept in a `done/` folder there: the tool looks for a source in `done/` when it is not in place.
 
 ## Done and in the game
 

@@ -22,6 +22,7 @@ const MINUS := Color(1.0, 0.62, 0.58)
 const NOTE := Color(0.8, 0.88, 1.0)
 const GOLD := Color(1.0, 0.86, 0.35)
 const MARGIN := 24.0
+const CHIP := 34.0  ## a bonus's emblem in the breakdown
 
 var waiting := false  ## showing a result until Continue is pressed
 
@@ -118,8 +119,7 @@ func play(result: Dictionary, state: MatchState, speed: float) -> void:
 		head.add_child(total)
 		totals.append(total)
 		# The arena (tower, tray, dice), as big as the half allows after the header and the breakdown.
-		var lines: int = 1 + sides[i][3].size() + sides[i][5].size()
-		var text_h: float = (22.0 * big) * lines + 10.0
+		var text_h: float = (22.0 * big) * (1 + sides[i][5].size()) + (CHIP * big + 4.0) * sides[i][3].size() + 10.0
 		var avail := Vector2(half.size.x * 0.92, half.size.y - head.size.y - text_h)
 		var art := Looks.tower(player.pantheon)
 		var k := clampf(minf(avail.x / ARENA.x, avail.y / ARENA.y), 0.5, 3.2)
@@ -217,6 +217,8 @@ func play(result: Dictionary, state: MatchState, speed: float) -> void:
 		await get_tree().create_timer(0.06).timeout
 		elapsed += 0.06
 	var champions := [str(result.get("attack_champion", "")), str(result.get("defense_champion", ""))]
+	var chips: Array = [[], []]
+	var running: Array[int] = [0, 0]
 	for i in 2:
 		var rerolled: Array = sides[i][4]
 		for k in dice[i].size():
@@ -231,7 +233,31 @@ func play(result: Dictionary, state: MatchState, speed: float) -> void:
 		var notes: Array = sides[i][5].duplicate()
 		if not rerolled.has(true):  # say so when a reroll rule had nothing to do
 			notes = notes.map(func(n: String) -> String: return n + " (no 1s this time)" if n.ends_with("1s rolled again") else n)
-		_fill_breakdown(breakdowns[i], sides[i][1], sides[i][3], notes, big)
+		chips[i] = _fill_breakdown(breakdowns[i], sides[i][1], sides[i][3], notes, big, state, state.players[sides[i][0]])
+		running[i] = _sum_rolls(sides[i][1])
+		totals[i].text = str(running[i])
+	# The bonuses count into the totals one by one, each with its emblem: the gods', the holy sites', the
+	# heroes', the age's and the omen's part in this battle.
+	for n in maxi(chips[0].size(), chips[1].size()):
+		await get_tree().create_timer(0.34 / speed).timeout
+		Sound.play("toggle")
+		for i in 2:
+			if n >= chips[i].size():
+				continue
+			var row: Control = chips[i][n][0]
+			running[i] += int(chips[i][n][1])
+			totals[i].text = str(running[i])
+			row.pivot_offset = Vector2(0.0, row.size.y / 2.0)
+			row.scale = Vector2(1.25, 1.25)
+			var pop := create_tween().set_parallel(true)
+			pop.tween_property(row, "modulate:a", 1.0, 0.15 / speed)
+			pop.tween_property(row, "scale", Vector2.ONE, 0.22 / speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			totals[i].pivot_offset = totals[i].size / 2.0
+			totals[i].scale = Vector2(1.3, 1.3)
+			pop.tween_property(totals[i], "scale", Vector2.ONE, 0.25 / speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if not (chips[0].is_empty() and chips[1].is_empty()):
+		await get_tree().create_timer(0.3 / speed).timeout
+	for i in 2:
 		totals[i].text = str(sides[i][2])
 	var won: bool = result["won"]
 	var winner := 0 if won else 1
@@ -277,17 +303,83 @@ func hide_panel(speed: float) -> void:
 	modulate.a = 1.0
 
 
-## Where a side's total comes from: the dice, then each god's bonus or penalty by name, then what the
-## gods did to the dice themselves.
-func _fill_breakdown(box: VBoxContainer, rolls: Array, mods: Array, notes: Array, big: float) -> void:
-	var dice_sum := 0
-	for v in rolls:
-		dice_sum += v
-	_line(box, "%d  from the dice" % dice_sum, Color(1, 1, 1, 0.9), roundi(18 * big))
+## Where a side's total comes from: the dice, then each bonus or penalty as a chip (its emblem, its value,
+## where it comes from; hidden, for play() to count in), then what the gods did to the dice themselves.
+## Returns the chips: [[row, value], ...].
+func _fill_breakdown(box: VBoxContainer, rolls: Array, mods: Array, notes: Array, big: float, state: MatchState,
+		player: MatchState.PlayerState) -> Array:
+	_line(box, "%d  from the dice" % _sum_rolls(rolls), Color(1, 1, 1, 0.9), roundi(18 * big))
+	var out: Array = []
 	for m in mods:
-		_line(box, "%+d  %s" % [m[1], m[0]], PLUS if m[1] > 0 else MINUS, roundi(18 * big))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", roundi(8 * big))
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.modulate.a = 0.0
+		var icon := _source_icon(str(m[0]), state, player)
+		if icon != null:
+			var r := TextureRect.new()
+			r.texture = icon
+			r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			r.custom_minimum_size = Vector2.ONE * CHIP * big
+			r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			row.add_child(r)
+		var value := Label.new()
+		value.text = "%+d" % m[1]
+		value.add_theme_font_size_override("font_size", roundi(26 * big))
+		value.add_theme_color_override("font_color", PLUS if m[1] > 0 else MINUS)
+		value.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+		value.add_theme_constant_override("outline_size", 5)
+		value.custom_minimum_size.x = 40.0 * big
+		row.add_child(value)
+		var what := Label.new()
+		what.text = str(m[0])
+		what.add_theme_font_size_override("font_size", roundi(18 * big))
+		what.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+		what.add_theme_constant_override("outline_size", 4)
+		what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		what.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		row.add_child(what)
+		box.add_child(row)
+		out.append([row, int(m[1])])
 	for n: String in notes:
 		_line(box, n, NOTE, roundi(16 * big))
+	return out
+
+
+static func _sum_rolls(rolls: Array) -> int:
+	var s := 0
+	for v in rolls:
+		s += int(v)
+	return s
+
+
+## The emblem of a bonus's source (MatchState.attack_modifiers' names): a god's portrait, an omen's, an age's, a rite's, the Sanctuary's, the hero's; null if it has none.
+static func _source_icon(label: String, state: MatchState, player: MatchState.PlayerState) -> Texture2D:
+	if label.begins_with("Omen · "):
+		for o in Omens.OMENS:
+			if label.begins_with("Omen · " + str(o["name"])):
+				return _tex("res://assets/omens/%s.png" % o["id"])
+	if label.begins_with("Rite · "):
+		for r in Rites.RITES:
+			if label.begins_with("Rite · " + str(r["name"])):
+				return _tex("res://assets/rites/%s/%d.png" % [r["branch"], RitesOverlay.ICON_INDEX.get(str(r["id"]).get_slice("_", 1), 1)])
+	if label.contains("(hero, level"):
+		return RealmView.hero_token(player.pantheon)
+	var ages: Array = Ages.NAMES.get(state.look, Ages.NAMES["mayan"])
+	for i in 4:
+		if label.begins_with(str(ages[i])):
+			return _tex("res://assets/ages/%s/%d.png" % [state.look if Ages.NAMES.has(state.look) else "mayan", i + 1])
+	for god_id in [player.primary, player.secondary]:
+		var g := GodCatalog.god(god_id)
+		if not g.is_empty() and label.begins_with(str(g["name"]) + " · "):
+			return _tex(GodCatalog.portrait_path(god_id))
+	return null
+
+
+static func _tex(path: String) -> Texture2D:
+	return load(path) as Texture2D if path != "" and ResourceLoader.exists(path) else null
 
 
 func _line(box: Control, text: String, color: Color, font_size: int, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:

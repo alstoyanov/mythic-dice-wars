@@ -82,7 +82,7 @@ func _ready() -> void:
 	var again := Button.new()
 	again.text = "Show them all again"
 	again.disabled = GameSettings.seen_tips.is_empty()
-	again.tooltip_text = "The holy sites, omens, heroes, rites, ages, forged dice, wonders and Epic realms are explained again, each the next time a war has it."
+	again.tooltip_text = "The holy sites, omens, heroes, rites, ages, forged dice and Epic realms are explained again, each the next time a war has it."
 	again.pressed.connect(func() -> void:
 		GameSettings.seen_tips.clear()
 		GameSettings.show_tips = true

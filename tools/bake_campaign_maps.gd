@@ -1,9 +1,8 @@
 extends SceneTree
 ## Bakes the campaigns' boards (docs/CAMPAIGNS.md §5.2): every battle's recipe (CampaignCatalog) into
-## campaigns/maps/<campaign>_<battle>_<wide|tall>.json, trying the next seeds where a check fails, with
-## the board's holy sites (CampaignCatalog.board_sites). An Epic battle also gets a Large board
-## (..._large.json) for when the Epic size is switched off. To add or move only the sites of the boards
-## already baked, without changing them: tools/place_campaign_sites.gd.
+## campaigns/maps/<campaign>_<battle>_<wide|tall>.json, trying the next seeds where a check fails. An
+## Epic battle also gets a Large board (..._large.json) for when the Epic size is switched off. The holy
+## sites' grounds are not part of a board: every war places them after the deal (docs/MECHANICS.md §3.2).
 ##   godot --headless --path . -s tools/bake_campaign_maps.gd [-- --only=long_winter[,two_lands]]
 ## Prints each board's territories (smallest and largest), its land and the cells of each obstacle.
 
@@ -49,7 +48,6 @@ func _bake(id: String, i: int, b: Dictionary, tall: bool, size: String, path: St
 		if m == null:
 			errors[made["error"]] = errors.get(made["error"], 0) + 1
 			continue
-		m.sites = CampaignCatalog.board_sites(id, i, m)
 		var d := m.to_dict()
 		d["seed"] = start + k
 		d["battle"] = "%s %d: %s" % [id, i + 1, b["name"]]

@@ -14,8 +14,8 @@ break the land into regions joined by a few passes. This document is the design.
   random board has none. The board is the same every time a battle is played, so it can be learned.
 - **Every realm in its own land**: the Norse campaign is fought among snowy mountains, the Egyptian along the Nile.
 - **One new rule at a time**: an obstacle only means "these two lands do not touch". From the second campaign on,
-  each campaign brings in one mythic mechanic and keeps the ones before (holy sites, omens, heroes, rites, ages,
-  forged dice, wonders; the finale on an Epic board): [MECHANICS.md](MECHANICS.md) §12. A mechanic switched off for
+  each campaign up to the seventh brings in one mythic mechanic and keeps the ones before (holy sites, omens,
+  heroes, rites, ages, forged dice; the eighth, the finale, plays them all, its last battle on an Epic board): [MECHANICS.md](MECHANICS.md) §12. A mechanic switched off for
   the whole game is simply left out.
 
 ## 2. The chain

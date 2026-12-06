@@ -3,7 +3,7 @@ extends SceneTree
 ## (Warlords and Strategists, random pantheons and gods) under one configuration and writes one record
 ## per war as JSON, for tools/run_mechanics_sim.py to compare and report.
 ##   godot --headless --path . -s tests/mechanics_sim.gd -- --config=sites --wars=300 [--seed=1] --out=<file.json>
-## Configurations: classic, one mechanic alone (sites, omens, heroes, rites, ages, forge, wonders), mythic
+## Configurations: classic, one mechanic alone (sites, omens, heroes, rites, ages, forge), mythic
 ## (all of them), mythic_epic (all, an Epic realm, 6 players). A quarter of the wars are under fog.
 
 const MAX_TURNS := 3000
@@ -77,21 +77,25 @@ func _war(config: String, war_rules: Dictionary, size: String, players: int, see
 		"gods": state.players.map(func(p: MatchState.PlayerState) -> Array: return [p.primary, p.secondary]),
 		"pantheons": state.players.map(func(p: MatchState.PlayerState) -> String: return p.pantheon),
 		"winner": -1, "rounds": 0, "decided": "", "half_round": {}, "lead_r5": -1,
-		"sites_r6": [], "hero_r8": [], "hero_falls": 0, "flood_lost": 0, "forged": {"bronze": 0, "fury": 0},
-		"wonder_captures": 0, "captured_wonder_r8": [], "rites": [], "hero_max": []}
+		"sites_r6": [], "built": {"temple": 0, "oracle": 0}, "razed": 0, "first_temple": -1, "hero_r8": [], "hero_falls": 0, "flood_lost": 0, "forged": {"bronze": 0, "fury": 0},
+		"rites": [], "hero_max": []}
 	var half := {}  # player -> first round they held half the land
 	var snap_round := [0]
-	var counter := {"falls": 0, "flood": 0, "captures": 0}
+	var counter := {"falls": 0, "flood": 0, "razed": 0}
 	var on_result := func(action: Dictionary, r: Dictionary) -> void:
 		match str(action.get("kind", "")):
 			"forge":
 				rec["forged"][r["kind"]] += 1
+			"build":
+				rec["built"][r["kind"]] += 1
+				if r["kind"] == HolySites.TEMPLE and rec["first_temple"] < 0:
+					rec["first_temple"] = state.round_number
 			"attack":
 				for e: Dictionary in r.get("events", []):
 					if e["type"] == "hero_fell":
 						counter["falls"] += 1
-					elif e["type"] == "wonder_taken" and state.players[e["player"]].pantheon != e["pantheon"]:
-						counter["captures"] += 1
+					elif e["type"] == "site_razed":
+						counter["razed"] += 1
 			"end":
 				for e: Dictionary in r.get("events", []):
 					if e["type"] == "flood":
@@ -111,7 +115,7 @@ func _war(config: String, war_rules: Dictionary, size: String, players: int, see
 			if state.round_number == 6 and not state.sites.is_empty():
 				rec["sites_r6"] = state.players.map(func(p: MatchState.PlayerState) -> Dictionary:
 					var held := {}
-					for t: int in state.sites:
+					for t: int in state.built:
 						if state.owners[t] == p.index:
 							held[state.sites[t]] = held.get(state.sites[t], 0) + 1
 					return held)
@@ -119,19 +123,13 @@ func _war(config: String, war_rules: Dictionary, size: String, players: int, see
 				if state.has_rule(Mechanics.HEROES):
 					rec["hero_r8"] = state.players.map(func(p: MatchState.PlayerState) -> int:
 						return p.hero_level if not p.eliminated else 0)
-				if not state.wonders.is_empty():
-					rec["captured_wonder_r8"] = state.players.map(func(p: MatchState.PlayerState) -> bool:
-						for t: int in state.wonders:
-							if state.owners[t] == p.index and state.wonders[t] != p.pantheon:
-								return true
-						return false)
 	rec["winner"] = state.winner()
 	rec["rounds"] = state.round_number
 	rec["decided"] = "calendar" if state.decided_winner >= 0 else ("conquest" if state.winner() >= 0 else "unfinished")
 	rec["half_round"] = half.get(state.winner(), -1)
 	rec["hero_falls"] = counter["falls"]
 	rec["flood_lost"] = counter["flood"]
-	rec["wonder_captures"] = counter["captures"]
+	rec["razed"] = counter["razed"]
 	rec["rites"] = state.players.map(func(p: MatchState.PlayerState) -> Array: return p.rites)
 	rec["hero_max"] = state.players.map(func(p: MatchState.PlayerState) -> int: return p.hero_level)
 	return rec

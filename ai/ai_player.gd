@@ -1,8 +1,8 @@
 class_name AiPlayer
 extends RefCounted
 ## The computer's choices: which attack to make next (or none, to end the turn), when to cast a
-## miracle, and with the mythic mechanics (docs/MECHANICS.md) which rite to buy, which die to forge and
-## where the hero marches. Stateless; works on a MatchState. choose_action gives the next of all of
+## miracle, and with the mythic mechanics (docs/MECHANICS.md) which site to build, which rite to buy,
+## which die to forge and where the hero marches. Stateless; works on a MatchState. choose_action gives the next of all of
 ## these; play_turn plays a whole turn (the simulations).
 ##
 ## Levels: 0 Novice (takes any fair-looking fight, sometimes stops early), 1 Warlord (good odds, joins
@@ -15,20 +15,23 @@ extends RefCounted
 
 const LEVEL_NAMES := ["Novice", "Warlord", "Strategist"]
 const MIN_CHANCE := [0.5, 0.57, 0.6]
-## How much more a computer player wants a territory with a holy site, the Oracle, a wonder, or an
-## attack led by its hero (MECHANICS.md §3.5, §5.4, §10.3).
-const SITE_SCORE := 0.06
+## How much more a computer player wants a sacred ground (more with its site standing: taking it razes
+## a rival's site), the Oracle's, or an attack led by its hero (MECHANICS.md §3.5, §5.4).
+const SITE_SCORE := 0.04
+const BUILT_SCORE := 0.04
 const ORACLE_SCORE := 0.08
-const WONDER_SCORE := 0.10
 const HERO_SCORE := 0.04
 
 
-## The next thing to do, or {} to end the turn: {kind: "miracle", god, target} | {kind: "rite", rite} |
-## {kind: "forge", die, target} | {kind: "march", to} | {kind: "attack", from, to}.
+## The next thing to do, or {} to end the turn: {kind: "miracle", god, target} | {kind: "build", target} |
+## {kind: "rite", rite} | {kind: "forge", die, target} | {kind: "march", to} | {kind: "attack", from, to}.
 static func choose_action(state: MatchState, rng: RandomNumberGenerator) -> Dictionary:
 	var m := choose_miracle(state, rng)
 	if not m.is_empty():
 		return {"kind": "miracle", "god": m["god"], "target": m["target"]}
+	var b := choose_build(state)
+	if b >= 0:
+		return {"kind": "build", "target": b}
 	var r := choose_rite(state)
 	if r != "":
 		return {"kind": "rite", "rite": r}
@@ -49,6 +52,8 @@ static func apply(state: MatchState, action: Dictionary, rng: RandomNumberGenera
 	match str(action.get("kind", "")):
 		"miracle":
 			return state.cast_miracle(action["god"], action["target"])
+		"build":
+			return state.build(action["target"])
 		"rite":
 			return state.buy_rite(action["rite"])
 		"forge":
@@ -108,8 +113,8 @@ static func choose_attack(state: MatchState, rng: RandomNumberGenerator) -> Arra
 				score += 0.08
 			if state.sites.has(to):
 				score += ORACLE_SCORE if state.sites[to] == HolySites.ORACLE else SITE_SCORE
-			if state.wonders.has(to):
-				score += WONDER_SCORE
+				if state.built.has(to):
+					score += BUILT_SCORE
 			if hero_here:
 				score += HERO_SCORE
 			if level >= 1:
@@ -284,6 +289,27 @@ static func choose_rite(state: MatchState) -> String:
 				return pick["id"]
 			break  # this branch waits for favour; the next branch may be cheaper
 	return ""
+
+
+## A sacred ground of the current player's to build on now, or -1: a Temple first (it pays every turn);
+## keeping the favour for their miracles. Above the Novice, not on a ground a rival stack next to it
+## could take this turn (it would only be razed again).
+static func choose_build(state: MatchState) -> int:
+	if not state.has_rule(Mechanics.SITES):
+		return -1
+	var p := state.current
+	var spare := state.players[p].favor - _favour_kept(state, p)
+	var best := -1
+	for t: int in state.sites:
+		if state.owners[t] != p or state.built.has(t) or int(HolySites.BUILD_COST.get(state.sites[t], 999)) > spare:
+			continue
+		if state.build_block_reason(t) != "":
+			continue
+		if state.players[p].ai_level >= 1 and _threat(state, p, t) > 0:
+			continue
+		if best < 0 or state.sites[t] == HolySites.TEMPLE:
+			best = t
+	return best
 
 
 ## A die to forge now, {die, target}, or {}: once the rites are bought (or there are none), a bronze die

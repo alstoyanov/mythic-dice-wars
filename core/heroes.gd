@@ -13,11 +13,11 @@ const RETURN_TURNS := 2  ## a fallen hero returns at the end of its owner's seco
 const HEROES := {
 	"greek": {"name": "Heracles", "title": "of the Twelve Labours", "portrait": ""},
 	"norse": {"name": "Sigurd", "title": "Slayer of Fáfnir", "portrait": ""},
-	"egyptian": {"name": "Horus the Younger", "title": "Avenger of His Father", "portrait": "res://assets/gods/egyptian/horus.jpg"},
+	"egyptian": {"name": "Horus the Younger", "title": "Avenger of His Father", "portrait": ""},
 	"mesopotamian": {"name": "Gilgamesh", "title": "King of Uruk", "portrait": ""},
 	"indian": {"name": "Arjuna", "title": "Archer of the Mahabharata", "portrait": ""},
-	"chinese": {"name": "Erlang Shen", "title": "of the Third Eye", "portrait": "res://assets/gods/chinese/erlang_shen.jpg"},
-	"mayan": {"name": "The Hero Twins", "title": "Hunahpu and Xbalanque", "portrait": "res://assets/gods/mayan/hunahpu.jpg"},
+	"chinese": {"name": "Erlang Shen", "title": "of the Third Eye", "portrait": ""},
+	"mayan": {"name": "The Hero Twins", "title": "Hunahpu and Xbalanque", "portrait": ""},
 	"yoruba": {"name": "Oranmiyan", "title": "Founder of Oyo", "portrait": ""},
 	"polynesian": {"name": "Rātā", "title": "Builder of the Waka", "portrait": ""},
 }

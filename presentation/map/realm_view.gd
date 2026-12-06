@@ -57,11 +57,11 @@ var dice: PackedInt32Array = PackedInt32Array()
 var selected: int = -1
 var targets: Array[int] = []  ## highlighted (attack or miracle targets)
 var target_color: Color = Color(1.0, 0.85, 0.3)
-var aura: Array[int] = []  ## tinted softly: the lands a hovered Forge or Sanctuary serves
 var hover: int = -1
 var arrow: Vector2i = Vector2i(-1, -1)  ## an attack being fought: from, to
 var interactive: bool = true
 var viewer: int = -1  ## whose eyes the map shows under fog of war (-1: everything)
+var me: int = -1  ## the player at this screen: their lands are outlined in white (-1: none)
 
 var _order: Array[Vector2i] = []  ## cells in drawing order (back to front)
 var _shape: PackedVector2Array = PackedVector2Array()  ## a cell's top outline around its centre
@@ -73,6 +73,12 @@ var _jitter: Dictionary = {}  ## cell -> brightness variation
 var _seen: PackedByteArray = PackedByteArray()  ## per territory: 1 if the viewer sees it (refresh)
 var _capitals: Dictionary = {}  ## player -> territory with their pennant (the heart of their largest region)
 var _art: Dictionary = {}  ## path -> Texture2D or null: the mechanics' optional pictures (docs/art_prompts/11-15)
+static var _tokens: Dictionary = {}  ## pantheon -> its hero's portrait cut to a disc (hero_token)
+var _buildings: Dictionary = {}  ## sacred ground -> where its building stands (world units, before the lift)
+var _building_width: Dictionary = {}  ## sacred ground -> its building picture's width (world units)
+var _stack_points: Dictionary = {}  ## territory -> where its dice stand, where not its centre cell (world units, before the lift)
+var _building_meshes: Dictionary = {}  ## territory -> its building drawn in blocks (where it has no picture)
+var _foundation_meshes: Dictionary = {}  ## sacred ground -> the foundation shown while nothing stands on it
 var _effects: Array[Dictionary] = []  ## {t, sheet, age, life, size, rise}
 var _bounds: Rect2
 var _zoom: float = 1.0
@@ -98,12 +104,14 @@ var _fx: _Layer
 var _fx_shown := false  ## the effects layer has something drawn (it must be cleared once they end)
 var _land_mesh: ArrayMesh  ## the island, in world units (MeshBuilder), built once
 var _land_dirty := true
+var _mine: PackedByteArray = PackedByteArray()  ## per territory: 1 if `me` holds it (as the land mesh shows)
 var _palette_img: Image  ## one pixel per territory: its ground colour (and a last white one)
 var _palette: ImageTexture
 var _marks_mesh: ArrayMesh  ## the selection (raised, outlined in gold), the targets and the hover
 ## Per cell (in _order): the territory, and its edges to other territories as [corner, other territory].
 var _cell_edges: Array = []
-var _pieces_mesh: ArrayMesh  ## pennants, dice and number discs, on screen (kept while drawn)
+var _pieces_meshes: Array[ArrayMesh] = []  ## pennants, dice and number discs, on screen (kept while drawn)
+var _world_tint := Color.WHITE  ## the light over the land (set_world_tint), also on the buildings
 var _fx_mesh: ArrayMesh  ## the flashes
 
 
@@ -178,6 +186,8 @@ func setup(match_state: MatchState, realm_terrain: Dictionary, realm_look: Strin
 		lo = Vector2(minf(lo.x, p.x - half.x), minf(lo.y, p.y - half.y - LIFT * 2.0 - DIE * 3.0))
 		hi = Vector2(maxf(hi.x, p.x + half.x), maxf(hi.y, p.y + half.y + BASE + 6.0))
 	_bounds = Rect2(lo, hi - lo)
+	_place_buildings()
+	_warm_art()
 	_build_obstacles()
 	refresh()
 	resized.connect(_update_transform)
@@ -189,6 +199,13 @@ func refresh() -> void:
 	owners = state.owners.duplicate()
 	dice = state.dice.duplicate()
 	_seen = state.visible_to(viewer)
+	var mine := PackedByteArray()
+	mine.resize(owners.size())
+	for t in owners.size():
+		mine[t] = 1 if me >= 0 and owners[t] == me else 0
+	if mine != _mine:
+		_mine = mine
+		_land_dirty = true
 	_update_palette()
 	_capitals.clear()
 	for p in state.alive_players():
@@ -199,6 +216,16 @@ func refresh() -> void:
 		if best >= 0:
 			_capitals[p] = best
 	queue_redraw()
+
+
+## The light over the land (the age and the omen, see WorldPanel.tint): the ground, the cliffs and the
+## obstacles, not the dice.
+func set_world_tint(tint: Color) -> void:
+	for layer in [_under, _land, _over]:
+		layer.modulate = tint
+	if tint != _world_tint:
+		_world_tint = tint
+		_pieces.queue_redraw()
 
 
 func reset_view() -> void:
@@ -254,7 +281,7 @@ func _build_shape() -> void:
 
 
 func _lift(t: int) -> float:
-	var l := realm.territories[t].elevation * LIFT
+	var l := _ground_lift(t)
 	if t == selected:
 		l += 4.0
 	return l
@@ -262,7 +289,7 @@ func _lift(t: int) -> float:
 
 ## The middle of a territory's dice tower footing, in world units.
 func territory_anchor(t: int) -> Vector2:
-	return _cell_center(realm.territories[t].center) - Vector2(0.0, _lift(t))
+	return _stack_points.get(t, _cell_center(realm.territories[t].center)) - Vector2(0.0, _lift(t))
 
 
 ## The same point on screen (in this control's coordinates).
@@ -430,7 +457,7 @@ func _notification(what: int) -> void:
 func _owner_color(t: int) -> Color:
 	if not is_seen(t):
 		return (terrain["top"] as Color).lerp(MIST, 0.7)
-	return (terrain["top"] as Color).lerp(Looks.player_color(state.players[owners[t]].color_index), 0.6)
+	return (terrain["top"] as Color).lerp(Looks.player_color(state.players[owners[t]].color_index), 0.72)
 
 
 ## What is laid over a territory's ground: selection, attack targets, hover (alpha 0 = none). Flashes
@@ -440,8 +467,6 @@ func _overlay(t: int) -> Color:
 		return Color(1, 1, 1, 0.3)
 	if targets.has(t):
 		return Color(target_color, 0.32)
-	if aura.has(t):
-		return Color(1.0, 0.9, 0.55, 0.2)
 	if t == hover and interactive:
 		return Color(1, 1, 1, 0.14)
 	return Color(1, 1, 1, 0)
@@ -470,12 +495,16 @@ func _paint_land(ci: CanvasItem) -> void:
 		ci.draw_mesh(_land_mesh, _palette)
 	if _marks_mesh != null:
 		ci.draw_mesh(_marks_mesh, null)
+	_paint_foundations(ci)
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 ## The cells' raise (elevation; the selected territory is drawn raised more by the marks).
 func _ground_lift(t: int) -> float:
-	return realm.territories[t].elevation * LIFT
+	var l := realm.territories[t].elevation * LIFT
+	if state != null and state.sites.has(t):
+		l += HOLY_RAISE  # a sacred ground is a raised plateau
+	return l
 
 
 ## The colours of the territories' ground, as the palette the land mesh is drawn with.
@@ -508,6 +537,8 @@ func _build_land() -> ArrayMesh:
 		_add_cell(mb, c, t, _ground_lift(t), Color.WHITE, _palette_uv(t))
 		mb.uv = white
 		var top_pts := _offset(_shape, _cell_center(c) - Vector2(0.0, _ground_lift(t)))
+		if _is_mine(t):
+			_add_mine_rim(mb, c, t, top_pts)
 		# Edges: a dark line between territories, a light rim along the coast.
 		for edge in _cell_edges[i][1]:
 			var a: Vector2 = top_pts[edge[0]]
@@ -519,6 +550,30 @@ func _build_land() -> ArrayMesh:
 			else:
 				mb.line(a, b, Color(0.08, 0.06, 0.05, 0.75), 1.3)
 	return mb.build()
+
+
+const MINE_RIM := 3.2  ## the width of the white band inside the border of the player's lands (world units)
+
+
+func _is_mine(t: int) -> bool:
+	return t >= 0 and t < _mine.size() and _mine[t] == 1
+
+
+## The white band inside the border of the player's lands, on cell `c` of territory `t` (its top at
+## `top_pts`): along each edge to land that is not theirs, the coast or an obstacle.
+func _add_mine_rim(mb: MeshBuilder, c: Vector2i, t: int, top_pts: PackedVector2Array) -> void:
+	var centre := _cell_center(c) - Vector2(0.0, _ground_lift(t))
+	var around := realm.cell_neighbors(c)
+	for i in top_pts.size():
+		if _is_mine(realm.territory_at(around[_edge_dir[i]])):
+			continue
+		var a: Vector2 = top_pts[i]
+		var b: Vector2 = top_pts[(i + 1) % top_pts.size()]
+		var n := (b - a).orthogonal().normalized()
+		if n.dot(centre - a) < 0.0:
+			n = -n
+		var col := Color(1.0, 1.0, 0.97)
+		mb.quad(a, b, b + n * MINE_RIM, a + n * MINE_RIM, col, col, col, col)
 
 
 ## One cell: its cliffs facing the camera and its top. `top_uv`: the top's colour from the palette
@@ -696,8 +751,6 @@ func _build_marks() -> ArrayMesh:
 	var marked := {}
 	for t in targets:
 		marked[t] = true
-	for t in aura:
-		marked[t] = true
 	if hover >= 0 and interactive:
 		marked[hover] = true
 	if selected >= 0:
@@ -777,7 +830,21 @@ func _draw_stacks(ci: CanvasItem) -> void:
 		if is_seen(t):
 			_add_pennant(mb, screen[t] + Vector2(-w * 0.95, w * 0.1), scale, Looks.player_color(state.players[p].color_index))
 	var counts: Array = []
+	# The buildings stand among the stacks, back to front: the mesh so far is drawn before each one.
+	_pieces_meshes.clear()
+	var standing: Array = _buildings.keys().filter(func(b: int) -> bool: return state.built.has(b))
+	var foot_y := {}
+	for b: int in standing:
+		foot_y[b] = (_xf * (_buildings[b] - Vector2(0.0, _lift(b)))).y
+	standing.sort_custom(func(a: int, b: int) -> bool: return foot_y[a] < foot_y[b])
+	var next := 0
 	for t: int in order:
+		while next < standing.size() and foot_y[standing[next]] < screen[t].y:
+			_flush_pieces(ci, mb)
+			mb = MeshBuilder.new()
+			mb.uv = DiceArt.white_uv()
+			_paint_building(ci, standing[next])
+			next += 1
 		if not is_seen(t):
 			continue
 		var player := state.players[owners[t]]
@@ -786,30 +853,34 @@ func _draw_stacks(ci: CanvasItem) -> void:
 		var shown := dice[t] if full else 1
 		var tint := Color.WHITE.lerp(Looks.player_color(player.color_index), 0.18)
 		var cube_w := w if full else maxf(w, 9.0)
-		DiceArt.add_stack(mb, screen[t], cube_w, shown, skin, tint, t * 97)
+		var champ := state.champion_at(t)
+		DiceArt.add_stack(mb, screen[t], cube_w, shown, skin, tint, t * 97, _champion_skin(champ, player.pantheon),
+			CHAMPION_TINTS.get(champ, Color.WHITE))
 		if GameSettings.show_counts or not full or dice[t] > 4:
 			counts.append([t, cube_w])
+	while next < standing.size():
+		_flush_pieces(ci, mb)
+		mb = MeshBuilder.new()
+		_paint_building(ci, standing[next])
+		next += 1
 	mb.uv = DiceArt.white_uv()
 	for c in counts:
 		var t: int = c[0]
 		var at_r := _count_at(screen[t], c[1])
 		mb.circle(at_r[0], at_r[1] + 1.5, Color(0, 0, 0, 0.6))
+		if owners[t] == me:  # the player's own: ringed in white, like their lands
+			mb.circle(at_r[0], at_r[1] + 2.0, Color.WHITE)
 		mb.circle(at_r[0], at_r[1], Looks.player_color(state.players[owners[t]].color_index).darkened(0.25))
-	_pieces_mesh = mb.build()
-	if _pieces_mesh != null:
-		ci.draw_mesh(_pieces_mesh, DiceArt.atlas())
+	_flush_pieces(ci, mb)
 	var font := UiTheme.bold_font()
 	for c in counts:
 		_draw_count_text(ci, c[0], screen[c[0]], c[1], font)
 	_draw_wards(ci, scale)
-	_draw_mythic(ci, screen, w, font)
 
 
 # --- The mythic mechanics' marks (docs/MECHANICS.md) ----------------------------------------------
 
-const SITE_COLORS := {HolySites.TEMPLE: Color(0.85, 0.72, 0.35), HolySites.FORGE: Color(0.85, 0.42, 0.2),
-	HolySites.SANCTUARY: Color(0.4, 0.68, 0.9), HolySites.GATE: Color(0.62, 0.45, 0.85),
-	HolySites.ORACLE: Color(0.35, 0.8, 0.7)}
+const SITE_COLORS := {HolySites.TEMPLE: Color(0.85, 0.72, 0.35), HolySites.ORACLE: Color(0.35, 0.8, 0.7)}
 const CHAMPION_COLORS := {Forge.HERO: Color(0.98, 0.8, 0.3), Forge.BRONZE: Color(0.8, 0.52, 0.25),
 	Forge.FURY: Color(0.85, 0.2, 0.2)}
 
@@ -819,28 +890,304 @@ static func forged_die_path(pantheon: String, kind: String) -> String:
 	return "res://assets/forge/%s/%d.png" % [pantheon, 1 if kind == Forge.BRONZE else 2]
 
 
-## The holy sites' and wonders' emblems on the ground in front of their stacks, and the champion dice's
-## badges beside them (a hero's with its level).
-func _draw_mythic(ci: CanvasItem, screen: Dictionary, w: float, font: Font) -> void:
-	if state.sites.is_empty() and state.wonders.is_empty() and state.champions.is_empty():
-		return
-	var r := clampf(w * 0.42, 6.0, 13.0)
-	for t: int in screen:
-		if not is_seen(t):
-			continue
-		var base: Vector2 = screen[t]
-		var foot := base + Vector2(0.0, w * 0.55 + r)
-		if state.wonders.has(t):
-			_draw_wonder(ci, state.wonders[t], foot, r * 1.15)
-			if state.sites.has(t):
-				foot.x -= r * 2.3
+## A champion die on the map: the top die of its stack. A hero's has its portrait (DiceArt's "hero:"
+## skins); a forged die is plain bronze or fury red.
+const CHAMPION_TINTS := {Forge.HERO: Color.WHITE, Forge.BRONZE: Color(0.86, 0.56, 0.3), Forge.FURY: Color(0.78, 0.16, 0.12)}
+const HOLY_RAISE := 7.0  ## how much higher a sacred ground stands (world units)
+## A building's picture (docs/art_prompts/16) is as wide as this many cells (the Oracle's slender tower
+## narrower). It stands on a diamond plinth as wide as the picture, so the plinth's centre is a quarter of
+## that width above the picture's bottom. HolySites.STACK_AT keeps the dice clear of these widths.
+const BUILDING_CELLS := {HolySites.TEMPLE: 2.0, HolySites.ORACLE: 1.4}
+
+
+## The skin of a champion die ("" for none).
+static func _champion_skin(kind: String, pantheon: String) -> String:
+	match kind:
+		Forge.HERO:
+			return DiceArt.hero_skin(pantheon)
+		Forge.BRONZE, Forge.FURY:
+			return "plain"
+	return ""
+
+
+## Loads the buildings' pictures and makes the heroes' dice now: a texture made while drawing shows
+## white until the next redraw.
+func _warm_art() -> void:
+	for t: int in _buildings:
+		_building_art(t)
+	DiceArt.atlas()
+
+
+## A dice stack's reach around its footing on the map (world units), for keeping buildings clear of it:
+## left (its back column, a capital's pennant), right (its front columns and the count badge, as wide as
+## it gets at the smallest zoom), up (a full stack).
+const STACK_LEFT := 18.0
+const STACK_RIGHT := 30.0
+const STACK_UP := 120.0
+
+
+## Where each holy site's building and its dice stand: at the places fixed on its ground's shape
+## (HolySites.BUILDING_AT, STACK_AT, from MatchState.ground_centres), which keep them apart; then the stacks
+## of the other territories that a building would hide move to another of their cells (_clear_stacks).
+## The foundation of a ground with nothing built yet, and the block drawing where there is no picture,
+## are made here too.
+func _place_buildings() -> void:
+	_buildings.clear()
+	_stack_points.clear()
+	_building_width.clear()
+	_building_meshes.clear()
+	_foundation_meshes.clear()
+	var unit := HEX_R if realm.grid == RealmMap.GRID_HEX else TW2  # world units per layout unit
+	var boxes: Array = []  # the buildings' bodies on screen (world units) and their feet's y
+	for t: int in state.sites:
+		var kind: String = state.sites[t]
+		var centre: Vector2 = state.ground_centres[t] * unit if state.ground_centres.has(t) \
+			else _cell_center(realm.territories[t].center)
+		_buildings[t] = centre + HolySites.BUILDING_AT[kind] * unit
+		_stack_points[t] = centre + HolySites.STACK_AT[kind] * unit
+		var wd := unit * 2.0 * float(BUILDING_CELLS[kind])
+		_building_width[t] = wd
+		var tex := _building_art(t)
+		var ht := wd * (float(tex.get_height()) / tex.get_width() if tex != null else 1.2)
+		var foot: Vector2 = _buildings[t] - Vector2(0.0, _ground_lift(t))
+		boxes.append([Rect2(foot.x - wd * 0.42, foot.y - ht * 0.92 + wd * 0.25, wd * 0.84, ht * 0.92), foot.y])  # its body
+		if tex == null:
+			var mb := MeshBuilder.new()
+			_add_building(mb, t, foot)
+			_building_meshes[t] = mb.build()
+		var fb := MeshBuilder.new()
+		_add_foundation(fb, foot)
+		_foundation_meshes[t] = fb.build()
+	_clear_stacks(boxes)
+
+
+## Moves the stack of every other territory whose dice a building would hide (standing behind its picture),
+## or that would stand on a ground's stack, to the deepest cell of its own land that is in the clear (so it
+## stays well inside its territory, not on the edge). `boxes`: [the building's body on screen, its foot's y].
+func _clear_stacks(boxes: Array) -> void:
+	var ground_feet: Array = []
+	for t: int in _stack_points:
+		ground_feet.append(_stack_foot(territory_anchor(t)))
+	for t in realm.count():
 		if state.sites.has(t):
-			_draw_site(ci, state.sites[t], foot, r)
-		var kind := state.champion_at(t)
-		if kind != "":
-			var at := base + Vector2(w * 0.9 + r * 0.6, w * 0.45)
-			var holder := state.players[owners[t]]
-			_draw_champion(ci, kind, at, r * 0.9, font, holder.hero_level, holder.pantheon)
+			continue
+		var up := Vector2(0.0, _ground_lift(t))
+		var feet: Array = ground_feet.duplicate()  # the stacks it must not stand on, as they stand now
+		var hidden := func(at: Vector2) -> float:
+			var sum := _covered(_stack_foot(at), feet)
+			for b: Array in boxes:
+				if at.y < b[1]:  # behind the building: drawn first, so hidden by it
+					sum += _covered(_stack_box(at), [b[0]])
+			return sum
+		var home := _cell_center(realm.territories[t].center)
+		var home_hidden: float = hidden.call(home - up)
+		if home_hidden <= 0.0:
+			continue
+		for o in realm.count():
+			if o != t and not state.sites.has(o):
+				feet.append(_stack_foot(territory_anchor(o)))
+		var depth := _cell_depths(t)
+		var best := home
+		var best_score := -INF
+		for c in realm.territories[t].cells:
+			var at := _cell_center(c)
+			var h: float = hidden.call(at - up)
+			if h >= home_hidden:
+				continue
+			var score: float = -h * 10.0 + float(depth[c]) * 8.0 - at.distance_to(home) * 0.15
+			if score > best_score:
+				best_score = score
+				best = at
+		_stack_points[t] = best
+
+
+## Each cell of territory `t` and its distance (in steps) from the territory's edge (0 on the edge).
+func _cell_depths(t: int) -> Dictionary:
+	var dist := {}
+	var queue: Array[Vector2i] = []
+	for c in realm.territories[t].cells:
+		for n in realm.cell_neighbors(c):
+			if realm.territory_at(n) != t:
+				dist[c] = 0
+				queue.append(c)
+				break
+	var head := 0
+	while head < queue.size():
+		var c := queue[head]
+		head += 1
+		for n in realm.cell_neighbors(c):
+			if realm.territory_at(n) == t and not dist.has(n):
+				dist[n] = dist[c] + 1
+				queue.append(n)
+	for c in realm.territories[t].cells:
+		if not dist.has(c):
+			dist[c] = 0
+	return dist
+
+
+## Where a dice stack standing on `at` reaches on screen (world units).
+static func _stack_box(at: Vector2) -> Rect2:
+	return Rect2(at.x - STACK_LEFT, at.y - STACK_UP, STACK_LEFT + STACK_RIGHT, STACK_UP + 8.0)
+
+
+## The footing of a dice stack standing on `at`: its lower dice and its count badge (two stacks whose
+## footings overlap read as one).
+static func _stack_foot(at: Vector2) -> Rect2:
+	return Rect2(at.x - 16.0, at.y - 34.0, 46.0, 42.0)
+
+
+## How much of `box` the rectangles in `others` cover (their summed overlap area).
+static func _covered(box: Rect2, others: Array) -> float:
+	var sum := 0.0
+	for o: Rect2 in others:
+		if box.intersects(o):
+			sum += box.intersection(o).get_area()
+	return sum
+
+
+## The picture of territory `t`'s building, or null (drawn in blocks): the Temple the realm's, the Oracle
+## the same on every map (HolySites.building_path).
+func _building_art(t: int) -> Texture2D:
+	return art(HolySites.building_path(state.sites[t], realm_id))
+
+
+## The foundations of the sacred grounds with nothing built on them, on the land (in world units: the
+## caller set the view's transform). A selected territory's foundation rises with it.
+func _paint_foundations(ci: CanvasItem) -> void:
+	for t: int in _foundation_meshes:
+		if state.built.has(t):
+			continue
+		ci.draw_set_transform_matrix(_xf * Transform2D(0.0, Vector2(0.0, -(_lift(t) - _ground_lift(t)))))
+		ci.draw_mesh(_foundation_meshes[t], null)
+	ci.draw_set_transform_matrix(_xf)
+
+
+## Draws the pieces collected so far (kept until the next redraw: a mesh freed before it is shown is lost).
+func _flush_pieces(ci: CanvasItem, mb: MeshBuilder) -> void:
+	var mesh := mb.build()
+	if mesh != null:
+		_pieces_meshes.append(mesh)
+		ci.draw_mesh(mesh, DiceArt.atlas())
+
+
+## A standing building (a built site), drawn among the stacks (on screen); it rises with a
+## selected territory and takes the world's light.
+func _paint_building(ci: CanvasItem, t: int) -> void:
+	var rise := _lift(t) - _ground_lift(t)
+	var foot: Vector2 = _buildings[t] - Vector2(0.0, _lift(t))
+	var tex := _building_art(t)
+	ci.draw_set_transform_matrix(_xf)
+	if tex != null:
+		var wd: float = _building_width[t]
+		var ht := wd * tex.get_height() / tex.get_width()
+		ci.draw_texture_rect(tex, Rect2(foot - Vector2(wd / 2.0, ht - wd * 0.25), Vector2(wd, ht)), false, _world_tint)
+	elif _building_meshes.has(t) and _building_meshes[t] != null:
+		ci.draw_set_transform_matrix(_xf * Transform2D(0.0, Vector2(0.0, -rise)))
+		ci.draw_mesh(_building_meshes[t], null, Transform2D.IDENTITY, _world_tint)
+	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+# --- Buildings in blocks (until their pictures exist): the island's own look, flat-shaded boxes ----
+
+const STONE := Color(0.84, 0.8, 0.72)
+const MARBLE := Color(0.93, 0.91, 0.86)
+const DARK_STONE := Color(0.46, 0.41, 0.37)
+
+
+## A holy site's building, standing on `foot` (world units).
+func _add_building(mb: MeshBuilder, t: int, foot: Vector2) -> void:
+	var u := TW2 / 16.0 * 1.3  # the drawings are made for a 16-unit half cell
+	var col: Color = SITE_COLORS.get(state.sites[t], Color.WHITE)
+	match state.sites[t]:
+		HolySites.TEMPLE:  # a plinth, a hall of columns, a roof
+			_box(mb, foot, 13.0 * u, 0.0, 3.0 * u, MARBLE.darkened(0.05))
+			_box(mb, foot, 10.5 * u, 3.0 * u, 11.0 * u, MARBLE)
+			for k in 5:  # the columns' shadows on both fronts
+				var f := (k + 0.5) / 5.0
+				var wx := 10.5 * u
+				var left := Vector2(-wx, 0.0).lerp(Vector2(0.0, wx * 0.5), f) + foot
+				var right := Vector2(0.0, wx * 0.5).lerp(Vector2(wx, 0.0), f) + foot
+				for at in [left, right]:
+					mb.line(at - Vector2(0.0, 3.5 * u), at - Vector2(0.0, 13.0 * u), Color(0.35, 0.3, 0.25, 0.45), 1.1 * u)
+			_pyramid(mb, foot, 12.0 * u, 14.0 * u, 6.0 * u, col.darkened(0.1))
+		HolySites.ORACLE:  # a lookout tower
+			_box(mb, foot, 6.0 * u, 0.0, 30.0 * u, STONE)
+			_box(mb, foot, 8.5 * u, 30.0 * u, 3.0 * u, STONE.lightened(0.08))
+			_pyramid(mb, foot, 8.5 * u, 33.0 * u, 9.0 * u, col)
+			mb.circle(foot - Vector2(0.0, 22.0 * u) + Vector2(-3.0 * u, 1.5 * u), 1.6 * u, Color(1.0, 0.95, 0.7))
+		_:
+			_box(mb, foot, 9.0 * u, 0.0, 12.0 * u, STONE)
+
+
+## The foundation of a site not built yet: a low platform of stone, a stump of wall at each corner.
+func _add_foundation(mb: MeshBuilder, foot: Vector2) -> void:
+	var u := TW2 / 16.0 * 1.3
+	_box(mb, foot, 12.0 * u, 0.0, 1.6 * u, STONE.darkened(0.12))
+	var along := Vector2(1.0, 0.5).normalized() * 9.0 * u
+	var across := Vector2(-1.0, 0.5).normalized() * 9.0 * u
+	for corner in [-along, -across, across, along]:  # back to front
+		_box(mb, foot + corner, 1.8 * u, 1.6 * u, 3.5 * u, STONE)
+
+
+## An upright box with a diamond footprint (half width `wx`), from height `z` to `z + h`: its two fronts
+## shaded, its top lit.
+static func _box(mb: MeshBuilder, foot: Vector2, wx: float, z: float, h: float, col: Color) -> void:
+	var wy := wx * 0.5
+	var low := foot - Vector2(0.0, z)
+	var high := foot - Vector2(0.0, z + h)
+	var w := Vector2(-wx, 0.0)
+	var sd := Vector2(0.0, wy)
+	var e := Vector2(wx, 0.0)
+	var n := Vector2(0.0, -wy)
+	mb.polygon(PackedVector2Array([high + w, high + sd, low + sd, low + w]), col.darkened(0.2))
+	mb.polygon(PackedVector2Array([high + sd, high + e, low + e, low + sd]), col.darkened(0.36))
+	mb.polygon(PackedVector2Array([high + n, high + e, high + sd, high + w]), col.lightened(0.06))
+
+
+## A pyramid roof on a diamond (half width `wx`) at height `z`, `rh` high.
+static func _pyramid(mb: MeshBuilder, foot: Vector2, wx: float, z: float, rh: float, col: Color) -> void:
+	var base := foot - Vector2(0.0, z)
+	var apex := base - Vector2(0.0, rh)
+	var wy := wx * 0.5
+	var w := base + Vector2(-wx, 0.0)
+	var sd := base + Vector2(0.0, wy)
+	var e := base + Vector2(wx, 0.0)
+	var n := base + Vector2(0.0, -wy)
+	mb.polygon(PackedVector2Array([w, n, apex]), col.lightened(0.12))
+	mb.polygon(PackedVector2Array([n, e, apex]), col.darkened(0.05))
+	mb.polygon(PackedVector2Array([w, sd, apex]), col.darkened(0.15))
+	mb.polygon(PackedVector2Array([sd, e, apex]), col.darkened(0.32))
+
+
+## A hero's portrait cut to a disc (its face: the upper middle of the picture), made once per pantheon.
+static func hero_token(pantheon: String) -> Texture2D:
+	if _tokens.has(pantheon):
+		return _tokens[pantheon]
+	var tex: Texture2D = null
+	var path := Heroes.portrait_path(pantheon)
+	var src: Image = (load(path) as Texture2D).get_image() if path != "" else null
+	if src != null:
+		if src.is_compressed():
+			src.decompress()
+		src.convert(Image.FORMAT_RGBA8)
+		var side := mini(src.get_width(), src.get_height())
+		var cut := int(side * 0.62)
+		var img := src.get_region(Rect2i((src.get_width() - cut) / 2, int(side * 0.04), cut, cut))
+		var n := 128
+		img.resize(n, n, Image.INTERPOLATE_LANCZOS)
+		var half := n / 2.0
+		for y in n:
+			for x in n:
+				var dist := Vector2(x + 0.5 - half, y + 0.5 - half).length()
+				var a := clampf(half - dist, 0.0, 1.0)
+				if a < 1.0:
+					var px := img.get_pixel(x, y)
+					px.a *= a
+					img.set_pixel(x, y, px)
+		img.generate_mipmaps()
+		tex = ImageTexture.create_from_image(img)
+	_tokens[pantheon] = tex
+	return tex
 
 
 ## A picture of the mechanics' art if it exists (cached), else null.
@@ -848,99 +1195,6 @@ func art(path: String) -> Texture2D:
 	if not _art.has(path):
 		_art[path] = load(path) if ResourceLoader.exists(path) else null
 	return _art[path]
-
-
-func _draw_site(ci: CanvasItem, kind: String, at: Vector2, r: float) -> void:
-	var tex := art("res://assets/sites/%s/%d.png" % [realm_id, HolySites.ART_ORDER.find(kind) + 1])
-	if tex != null:
-		var side := r * 2.6
-		ci.draw_texture_rect(tex, Rect2(at - Vector2(side, side) / 2.0, Vector2(side, side)), false)
-		return
-	var col: Color = SITE_COLORS.get(kind, Color.WHITE)
-	ci.draw_circle(at + Vector2(0.0, 1.5), r + 1.5, Color(0, 0, 0, 0.5))
-	ci.draw_circle(at, r + 1.0, col.darkened(0.5))
-	ci.draw_circle(at, r, col)
-	var ink := Color(1, 1, 1, 0.95)
-	var u := r * 0.55
-	match kind:
-		HolySites.TEMPLE:  # a pediment on three columns
-			ci.draw_colored_polygon(PackedVector2Array([at + Vector2(-u * 1.1, -u * 0.35), at + Vector2(0.0, -u * 1.05),
-				at + Vector2(u * 1.1, -u * 0.35)]), ink)
-			for x in [-0.75, 0.0, 0.75]:
-				ci.draw_line(at + Vector2(u * x, -u * 0.2), at + Vector2(u * x, u * 0.75), ink, maxf(1.2, u * 0.28))
-			ci.draw_line(at + Vector2(-u, u * 0.85), at + Vector2(u, u * 0.85), ink, maxf(1.0, u * 0.2))
-		HolySites.FORGE:  # an anvil
-			ci.draw_colored_polygon(PackedVector2Array([at + Vector2(-u * 1.1, -u * 0.5), at + Vector2(u * 1.0, -u * 0.5),
-				at + Vector2(u * 0.55, -u * 0.05), at + Vector2(u * 0.3, u * 0.1), at + Vector2(u * 0.45, u * 0.75),
-				at + Vector2(-u * 0.45, u * 0.75), at + Vector2(-u * 0.3, u * 0.1), at + Vector2(-u * 0.75, -u * 0.1)]), ink)
-		HolySites.SANCTUARY:  # a shield
-			ci.draw_colored_polygon(PackedVector2Array([at + Vector2(-u * 0.85, -u * 0.8), at + Vector2(u * 0.85, -u * 0.8),
-				at + Vector2(u * 0.8, u * 0.1), at + Vector2(0.0, u * 0.95), at + Vector2(-u * 0.8, u * 0.1)]), ink)
-		HolySites.GATE:  # an arch
-			ci.draw_arc(at + Vector2(0.0, -u * 0.1), u * 0.65, PI, TAU, 12, ink, maxf(1.2, u * 0.3))
-			ci.draw_line(at + Vector2(-u * 0.65, -u * 0.1), at + Vector2(-u * 0.65, u * 0.85), ink, maxf(1.2, u * 0.3))
-			ci.draw_line(at + Vector2(u * 0.65, -u * 0.1), at + Vector2(u * 0.65, u * 0.85), ink, maxf(1.2, u * 0.3))
-		HolySites.ORACLE:  # an eye
-			var lid := PackedVector2Array()
-			for i in 17:
-				var a := PI * i / 8.0
-				lid.append(at + Vector2(cos(a) * u * 1.05, sin(a) * u * 0.55))
-			ci.draw_colored_polygon(lid, ink)
-			ci.draw_circle(at, u * 0.42, col.darkened(0.55))
-
-
-## A wonder: its picture, or a gold eight-pointed star.
-func _draw_wonder(ci: CanvasItem, pantheon: String, at: Vector2, r: float) -> void:
-	var tex := art("res://assets/wonders/%s.png" % pantheon)
-	if tex != null:
-		var side := r * 2.6
-		ci.draw_texture_rect(tex, Rect2(at - Vector2(side, side) / 2.0, Vector2(side, side)), false)
-		return
-	var pts := PackedVector2Array()
-	for i in 16:
-		var a := -PI / 2.0 + PI * i / 8.0
-		var rr := r if i % 2 == 0 else r * 0.5
-		pts.append(at + Vector2(cos(a), sin(a)) * rr)
-	ci.draw_colored_polygon(_offset(pts, Vector2(0.0, 1.5)), Color(0, 0, 0, 0.5))
-	ci.draw_colored_polygon(pts, Color(1.0, 0.84, 0.35))
-	ci.draw_polyline(pts + PackedVector2Array([pts[0]]), Color(0.55, 0.38, 0.1), 1.2, true)
-	ci.draw_circle(at, r * 0.28, Color(1.0, 0.97, 0.8))
-
-
-## A champion die's badge: a hero's crown with its level, or a forged die's coloured tile.
-func _draw_champion(ci: CanvasItem, kind: String, at: Vector2, r: float, font: Font, level: int, pantheon: String) -> void:
-	var col: Color = CHAMPION_COLORS.get(kind, Color.WHITE)
-	var tex := art(forged_die_path(pantheon, kind)) if Forge.is_forged(kind) else null
-	if tex != null:
-		var side := r * 2.4
-		ci.draw_texture_rect(tex, Rect2(at - Vector2(side, side) / 2.0, Vector2(side, side)), false)
-		return
-	if kind == Forge.HERO:
-		ci.draw_circle(at + Vector2(0.0, 1.5), r + 1.5, Color(0, 0, 0, 0.5))
-		ci.draw_circle(at, r + 1.0, col.darkened(0.5))
-		ci.draw_circle(at, r, col)
-		var crown := PackedVector2Array([at + Vector2(-r * 0.95, -r * 0.9), at + Vector2(-r * 0.5, -r * 1.55),
-			at + Vector2(-r * 0.2, -r * 1.05), at + Vector2(0.0, -r * 1.7), at + Vector2(r * 0.2, -r * 1.05),
-			at + Vector2(r * 0.5, -r * 1.55), at + Vector2(r * 0.95, -r * 0.9)])
-		ci.draw_colored_polygon(crown, col)
-		ci.draw_polyline(crown, col.darkened(0.5), 1.0, true)
-		var text := str(level)
-		var fs := int(r * 1.5)
-		var sz := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
-		ci.draw_string(font, at + Vector2(-sz.x / 2.0, fs * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.25, 0.15, 0.05))
-		return
-	var box := Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0)
-	ci.draw_rect(Rect2(box.position + Vector2(0.0, 1.5), box.size), Color(0, 0, 0, 0.5))
-	ci.draw_rect(box.grow(1.0), col.darkened(0.5))
-	ci.draw_rect(box, col)
-	var pip := Color(1, 1, 1, 0.95)
-	if kind == Forge.BRONZE:  # bronze: a steady three
-		for k in [-1, 0, 1]:
-			ci.draw_circle(at + Vector2(k, k) * r * 0.5, r * 0.18, pip)
-	else:  # fury: all or nothing
-		ci.draw_colored_polygon(PackedVector2Array([at + Vector2(-r * 0.15, -r * 0.8), at + Vector2(r * 0.45, -r * 0.1),
-			at + Vector2(r * 0.05, -r * 0.05), at + Vector2(r * 0.25, r * 0.8), at + Vector2(-r * 0.45, 0.05 * r),
-			at + Vector2(-r * 0.05, 0.0)]), pip)
 
 
 ## A small pennant in the player's colour on the heart of their largest region.

@@ -36,9 +36,6 @@ const OBSTACLES: Array[String] = ["", "mountains", "river", "swamp", "canyon", "
 ## How a board file writes each obstacle's cells (to_dict): two characters, like a territory's number.
 const OBSTACLE_CODES: Array[String] = ["", "^^", "~~", "%%", "vv", "TT", "**", "::"]
 var cell_obstacle: PackedByteArray = PackedByteArray()
-## Holy sites designed into the board (a campaign's, docs/MECHANICS.md §12.3): territory -> kind
-## (HolySites). Empty on a random realm (the war places its own when the mechanic is on).
-var sites: Dictionary = {}
 
 const DIRS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 ## Hex neighbours in the order: lower right, upper right, up, upper left, lower left, down.
@@ -120,6 +117,77 @@ func finish() -> void:
 		t.center = _deepest_cell(t)
 
 
+## How strongly compact() evens out the territories' sizes against shortening their borders.
+const COMPACT_BALANCE := 0.08
+
+
+## Makes the territories rounder (MECHANICS.md §3.2): border cells pass from one territory to a neighbour
+## while that shortens the borders between territories or evens out their sizes (each move lowers
+## "border edges + COMPACT_BALANCE × the sum of the squared sizes", so it settles). A territory stays in one
+## piece and keeps at least half the average size; those in `fixed` (the sacred grounds) are left as they
+## are. Changes who touches whom only along the way; call finish() after. Deterministic.
+func compact(fixed: Dictionary = {}) -> void:
+	var total := 0
+	var n := 0
+	for t in territories:
+		if not fixed.has(t.id):
+			total += t.cells.size()
+			n += 1
+	if n < 2:
+		return
+	var min_cells := maxi(4, int(total / float(n) * 0.5))
+	for pass_i in 40:
+		var moved := 0
+		for t in territories:
+			if fixed.has(t.id):
+				continue
+			for c: Vector2i in t.cells.duplicate():
+				if t.cells.size() <= min_cells:
+					break
+				var own := 0
+				var across := {}  # neighbouring territory -> sides of `c` on it
+				for nb in cell_neighbors(c):
+					var o := territory_at(nb)
+					if o == t.id:
+						own += 1
+					elif o >= 0 and not fixed.has(o):
+						across[o] = across.get(o, 0) + 1
+				var best := -1
+				var best_change := -0.01
+				for o: int in across:
+					var change: float = own - across[o] + COMPACT_BALANCE * (2.0 * (territories[o].cells.size() - t.cells.size()) + 2.0)
+					if change < best_change:
+						best_change = change
+						best = o
+				if best >= 0 and _connected_without(t, c):
+					t.cells.erase(c)
+					territories[best].cells.append(c)
+					cell_territory[c.y * size + c.x] = best
+					moved += 1
+		if moved == 0:
+			break
+
+
+## Would territory `t` still be one piece without cell `without`?
+func _connected_without(t: Territory, without: Vector2i) -> bool:
+	var start := Vector2i(-1, -1)
+	for c in t.cells:
+		if c != without:
+			start = c
+			break
+	if start.x < 0:
+		return false
+	var seen := {start: true}
+	var queue: Array[Vector2i] = [start]
+	while not queue.is_empty():
+		var c: Vector2i = queue.pop_back()
+		for nb in cell_neighbors(c):
+			if nb != without and not seen.has(nb) and territory_at(nb) == t.id:
+				seen[nb] = true
+				queue.append(nb)
+	return seen.size() == t.cells.size() - 1
+
+
 ## The cell farthest (in steps) from the territory's edge; ties go to the one nearest the middle.
 func _deepest_cell(t: Territory) -> Vector2i:
 	var dist := {}
@@ -157,7 +225,7 @@ func _deepest_cell(t: Territory) -> Vector2i:
 ## The realm as a board file (campaigns/maps/*.json): {grid, size, territories, elevation (per
 ## territory), rows}. Each row has two characters per cell: the territory's number ("07"), ".." for the
 ## sea, or an obstacle's code (OBSTACLE_CODES: "^^" mountains, "~~" river, "%%" swamp, "vv" canyon, "TT"
-## forest, "**" lava, "::" dunes). Up to 100 territories. Optionally "sites": {"<territory>": kind}.
+## forest, "**" lava, "::" dunes). Up to 100 territories.
 func to_dict() -> Dictionary:
 	var rows: Array[String] = []
 	for y in size:
@@ -175,15 +243,7 @@ func to_dict() -> Dictionary:
 	var elevation: Array[int] = []
 	for t in territories:
 		elevation.append(t.elevation)
-	var out := {"grid": grid, "size": size, "territories": count(), "elevation": elevation, "rows": rows}
-	if not sites.is_empty():
-		var named := {}
-		var keys: Array = sites.keys()
-		keys.sort()
-		for t: int in keys:
-			named[str(t)] = sites[t]
-		out["sites"] = named
-	return out
+	return {"grid": grid, "size": size, "territories": count(), "elevation": elevation, "rows": rows}
 
 
 ## A realm from a board file (to_dict); null if the file is broken.
@@ -223,10 +283,5 @@ static func from_dict(d: Dictionary) -> RealmMap:
 	for t in m.territories:
 		if t.cells.is_empty():
 			return null
-	var named: Dictionary = d.get("sites", {})
-	for key in named:
-		var t := int(key)
-		if t >= 0 and t < m.territories.size():
-			m.sites[t] = str(named[key])
 	m.finish()
 	return m

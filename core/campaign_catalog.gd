@@ -7,9 +7,8 @@ extends RefCounted
 ## A battle: {name, rivals: [[primary, secondary], ...] (gods of the enemy pantheon), level (the computer
 ## players' level on Normal: 0 Novice, 1 Warlord, 2 Strategist), features (the board's obstacles, see
 ## MapGenerator.generate_designed and docs/CAMPAIGNS.md §5.1), and optionally anchors (where each side's
-## region starts, the player first, as [u, v]), size (instead of BATTLE_SIZES: the Epic finale), sites
-## (holy sites at chosen places, [{kind, at: [u, v]}], see tools/place_campaign_sites.gd) and ages (a
-## shorter calendar, Ages.plan)}. Its size, board, starting lands and fog follow from its place in the
+## region starts, the player first, as [u, v]), size (instead of BATTLE_SIZES: the Epic finale) and ages
+## (a shorter calendar, Ages.plan)}. Its size, board, starting lands and fog follow from its place in the
 ## campaign (BATTLE_SIZES, battle_grid, battle_regions, battle_fog). The mythic mechanics in play follow
 ## from the campaign's place in the chain (Mechanics.rules_for_campaign, docs/MECHANICS.md §12).
 
@@ -101,7 +100,7 @@ const CAMPAIGNS: Array[Dictionary] = [
 			{"kind": "river", "path": [[0.2, -1.4], [0.5, -0.4], [0.8, 0.4], [1.0, 1.4]], "gaps": [0.35, 0.75]},
 			{"kind": "swamp", "at": [0.42, 0.75], "radius": 0.13},
 			{"kind": "dunes", "at": [-0.65, 0.4], "radius": 0.14}]},
-		{"name": "The Seven Gates", "rivals": [["marduk", "tiamat"], ["enki", "ereshkigal"], ["utu", "inanna"]], "level": 2, "sites": [{"kind": "sanctuary", "at": [0.0, 0.0]}], "features": [
+		{"name": "The Seven Gates", "rivals": [["marduk", "tiamat"], ["enki", "ereshkigal"], ["utu", "inanna"]], "level": 2, "features": [
 			{"kind": "river", "ring": [0.0, 0.0, 0.62], "width": 1.5, "gaps": [0.1, 0.35, 0.6, 0.85]},
 			{"kind": "swamp", "ring": [0.0, 0.0, 0.3], "width": 1.2, "gaps": [0.15, 0.48, 0.82]}]},
 	]},
@@ -126,7 +125,7 @@ const CAMPAIGNS: Array[Dictionary] = [
 			{"kind": "mountains", "path": [[-1.4, -0.4], [-0.4, -0.5], [0.4, -0.35], [1.4, -0.5]], "width": 2.0, "gaps": [0.25, 0.6, 0.85]},
 			{"kind": "river", "path": [[-0.1, -0.42], [0.2, 0.2], [0.6, 0.4], [1.4, 0.6]], "gaps": [0.4, 0.75]},
 			{"kind": "forest", "at": [-0.5, 0.45], "radius": 0.15}]},
-		{"name": "Mount Kailash", "rivals": [["shiva", "indra"], ["vishnu", "durga"], ["ganesha", "hanuman"]], "level": 2, "sites": [{"kind": "temple", "at": [0.25, 0.25]}], "features": [
+		{"name": "Mount Kailash", "rivals": [["shiva", "indra"], ["vishnu", "durga"], ["ganesha", "hanuman"]], "level": 2, "features": [
 			{"kind": "mountains", "at": [0.0, 0.0], "radius": 0.2},
 			{"kind": "river", "path": [[0.0, -0.1], [0.1, -0.6], [0.0, -1.4]], "gaps": [0.55]},
 			{"kind": "river", "path": [[0.1, 0.0], [0.6, 0.05], [1.4, 0.1]], "gaps": [0.55]},
@@ -158,7 +157,7 @@ const CAMPAIGNS: Array[Dictionary] = [
 		{"name": "The Great Wall", "rivals": [["guan_yu", "hou_yi"], ["guanyin", "sun_wukong"], ["jade_emperor", "nezha"]], "level": 2, "features": [
 			{"kind": "mountains", "path": [[-1.4, -0.35], [-0.5, -0.25], [0.3, -0.4], [1.4, -0.3]], "width": 1.6, "gaps": [0.2, 0.5, 0.8]},
 			{"kind": "river", "path": [[-1.4, 0.45], [-0.2, 0.25], [0.5, 0.5], [1.4, 0.3]], "gaps": [0.3, 0.7]}]},
-		{"name": "The Jade Palace", "rivals": [["jade_emperor", "sun_wukong"], ["guanyin", "hou_yi"], ["guan_yu", "nezha"]], "level": 2, "sites": [{"kind": "temple", "at": [0.18, 0.12]}], "features": [
+		{"name": "The Jade Palace", "rivals": [["jade_emperor", "sun_wukong"], ["guanyin", "hou_yi"], ["guan_yu", "nezha"]], "level": 2, "features": [
 			{"kind": "canyon", "ring": [0.0, 0.0, 0.5], "width": 1.3, "gaps": [0.0, 0.33, 0.66]},
 			{"kind": "forest", "at": [0.0, 0.0], "radius": 0.11},
 			{"kind": "forest", "at": [-0.8, 0.4], "radius": 0.1},
@@ -186,7 +185,7 @@ const CAMPAIGNS: Array[Dictionary] = [
 			{"kind": "forest", "at": [0.5, -0.35], "radius": 0.15},
 			{"kind": "forest", "at": [-0.2, -0.6], "radius": 0.09},
 			{"kind": "forest", "at": [0.6, 0.5], "radius": 0.09}]},
-		{"name": "The Ball Court", "rivals": [["itzamna", "kukulkan"], ["chaak", "huracan"], ["ix_chel", "ah_puch"]], "level": 2, "ages": {"long_count": false}, "sites": [{"kind": "gate", "at": [0.0, 0.0]}],
+		{"name": "The Ball Court", "rivals": [["itzamna", "kukulkan"], ["chaak", "huracan"], ["ix_chel", "ah_puch"]], "level": 2, "ages": {"long_count": false},
 			"anchors": [[0.0, 0.7], [0.0, -0.7], [-0.85, 0.0], [0.85, 0.0]], "features": [
 			{"kind": "forest", "path": [[-0.72, -0.28], [0.72, -0.28]], "width": 1.6, "gaps": [0.5]},
 			{"kind": "forest", "path": [[-0.72, 0.28], [0.72, 0.28]], "width": 1.6, "gaps": [0.5]}]},
@@ -219,7 +218,7 @@ const CAMPAIGNS: Array[Dictionary] = [
 			{"kind": "mountains", "path": [[-1.4, -0.5], [-0.5, -0.3], [0.2, -0.55], [1.4, -0.4]], "width": 1.8, "gaps": [0.3, 0.7]},
 			{"kind": "mountains", "path": [[-1.4, 0.5], [-0.4, 0.35], [0.3, 0.55], [1.4, 0.4]], "width": 1.8, "gaps": [0.3, 0.7]},
 			{"kind": "river", "path": [[0.0, -0.38], [0.1, 0.0], [0.0, 0.38]], "gaps": [0.5]}]},
-		{"name": "The Crossroads", "rivals": [["shango", "esu"], ["yemoja", "ogun"], ["obatala", "oya"]], "level": 2, "sites": [{"kind": "gate", "at": [0.0, 0.0]}], "features": [
+		{"name": "The Crossroads", "rivals": [["shango", "esu"], ["yemoja", "ogun"], ["obatala", "oya"]], "level": 2, "features": [
 			{"kind": "mountains", "path": [[-1.4, -1.4], [1.4, 1.4]], "width": 1.6, "gaps": [0.4, 0.6]},
 			{"kind": "mountains", "path": [[1.4, -1.4], [-1.4, 1.4]], "width": 1.6, "gaps": [0.4, 0.6]},
 			{"kind": "forest", "at": [0.0, -0.68], "radius": 0.09},
@@ -373,19 +372,6 @@ static func create_match(id: String, i: int, tall: bool, primary: String, second
 		deal = regions_deal(m, anchors(b, defs.size()))
 	return MatchState.create(m, defs, rng, "milestone", true, deal, Mechanics.rules_for_campaign(id), battle_fog(i),
 		b.get("ages", {}))
-
-
-## The holy sites of battle `i`'s board `m` (docs/MECHANICS.md §12.3), {territory: kind}: the battle's
-## chosen sites first, then the rest spread as on a random realm, seeded by the battle; the Oracle only on
-## the fog battle. Empty for a campaign that does not use holy sites. tools/place_campaign_sites.gd and
-## the baking tool write them into the board files.
-static func board_sites(id: String, i: int, m: RealmMap) -> Dictionary:
-	if not Mechanics.rules_for_campaign(id).has(Mechanics.SITES):
-		return {}
-	var rng := RandomNumberGenerator.new()
-	rng.seed = base_seed(id, i) + 31
-	var preset := HolySites.place_at(m, battle(id, i).get("sites", []))
-	return HolySites.place(m, rng, battle_fog(i), preset)
 
 
 ## Where each side's region starts (the player first): the battle's anchors, else evenly round the

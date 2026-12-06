@@ -2,14 +2,14 @@ class_name MatchState
 extends RefCounted
 ## The rules and the state of one match: who owns which territory, how many dice stand on it, and
 ## each player's gods, favour and reserve. Pure logic (no nodes, no drawing): the screens call
-## attack(), cast_miracle(), end_turn() (and with the mythic mechanics buy_rite(), forge(), march())
+## attack(), cast_miracle(), end_turn() (and with the mythic mechanics buy_rite(), forge(), march(), build())
 ## and animate the dictionaries they return.
 ## All randomness comes from the RandomNumberGenerator passed in, so a seed replays a match.
 ##
 ## The mythic mechanics (docs/MECHANICS.md) are switched on by `rules` ({mechanic id: true}, see
 ## Mechanics); with none the rules are Classic. Every mechanic reaches the rules the way the gods do, as
-## effect parts (_parts: [label, {effect key: value}]), or where a place matters: cap_of (Forge aura),
-## attack_modifiers (Sanctuary, wonder, hero), targets_from (Gate), can_see (Oracle), _roll (champion dice).
+## effect parts (_parts: [label, {effect key: value}]), or where a place matters: reinforcement_preview
+## (Temples), attack_modifiers (hero), can_see (Oracle), _roll (champion dice).
 
 const BASE_MAX_DICE := 8
 const RESERVE_CAP := 30
@@ -41,7 +41,7 @@ class PlayerState extends RefCounted:
 	var eliminated: bool = false
 	var color_index: int = 0
 	var head_start: int = 0  ## extra dice received before the first turn (see HEAD_START_SHARE)
-	var effects: Dictionary = {}  ## the merged effect parts (gods, rites, wonders, age, omen), see MatchState._parts
+	var effects: Dictionary = {}  ## the merged effect parts (gods, rites, age, omen), see MatchState._parts
 	var miracles_used: Array[String] = []  ## gods (and rites) whose miracle was cast this turn
 	# Heroes (MECHANICS.md §5)
 	var hero_xp: int = 0
@@ -77,10 +77,15 @@ var fog: bool = false
 
 ## The mythic mechanics in play ({id: true}, Mechanics.ALL); empty: Classic.
 var rules: Dictionary = {}
-## Holy sites: territory -> kind (HolySites). Empty without the mechanic.
+## Holy sites (MECHANICS.md §3): the sacred grounds, territory -> kind (HolySites.TEMPLE, ORACLE), where a
+## site may be built. Empty without the mechanic.
 var sites: Dictionary = {}
-## Wonders: territory -> pantheon (Wonders). Empty without the mechanic.
-var wonders: Dictionary = {}
+## The grounds whose site stands (territory -> true): a Temple built by its holder, razed when the land is
+## taken; the Oracle from the start, never razed.
+var built: Dictionary = {}
+## The middle of each sacred ground's fixed shape (HolySites.shape_grounds), in layout units
+## (RealmMap.layout_pos): where the map stands its building and its dice.
+var ground_centres: Dictionary = {}
 ## Champion dice (MECHANICS.md §8): territory -> "hero" | "bronze" | "fury"; one of the stack's dice.
 var champions: Dictionary = {}
 ## Omens: this round's omen id ("" without the mechanic).
@@ -135,12 +140,8 @@ static func create(realm: RealmMap, player_defs: Array, rng: RandomNumberGenerat
 	s.owners.resize(n)
 	s.dice.resize(n)
 	s.dice.fill(1)
-	if s.has_rule(Mechanics.SITES):
-		s.sites = realm.sites.duplicate() if not realm.sites.is_empty() else HolySites.place(realm, rng, with_fog)
-		if not with_fog:
-			for t in s.sites.keys():
-				if s.sites[t] == HolySites.ORACLE:
-					s.sites.erase(t)
+	if s.has_rule(Mechanics.SITES) and with_fog:
+		s.sites = HolySites.oracle_ground(realm)
 	if deal_by_seat.size() == n:
 		var index_of := {}
 		for p in s.players:
@@ -152,9 +153,19 @@ static func create(realm: RealmMap, player_defs: Array, rng: RandomNumberGenerat
 		_shuffle(deal, rng)
 		for i in deal.size():
 			s.owners[deal[i]] = i % s.players.size()
-		HolySites.even_out(s.owners, s.sites, s.players.size())
-	if s.has_rule(Mechanics.WONDERS):
-		s.wonders = Wonders.place(s, s.sites)
+	if s.has_rule(Mechanics.SITES):
+		s.sites.merge(HolySites.temple_grounds(s, s.sites.duplicate()))
+		for g: int in s.sites:
+			if HolySites.STANDING.has(s.sites[g]):
+				s.built[g] = true  # the Oracle stands from the start
+	# The sacred grounds take their fixed shapes (room for the building beside the dice, MECHANICS.md §3.2).
+	HolySites.shape_grounds(s)
+	realm.compact(s.sites)  # rounder territories around them (and on every map), MECHANICS.md §3.2
+	realm.finish()
+	var oracle := -1  # the Oracle's land starts with a single die (its holder must keep it to keep the sight)
+	for g: int in s.sites:
+		if s.sites[g] == HolySites.ORACLE:
+			oracle = g
 	s._refresh_all()
 	var most := int(ceil(float(n) / s.players.size()))
 	var total := most * START_DICE_PER_TERRITORY
@@ -165,7 +176,7 @@ static func create(realm: RealmMap, player_defs: Array, rng: RandomNumberGenerat
 		while extra > 0 and guard < 10000:
 			guard += 1
 			var t: int = own[rng.randi_range(0, own.size() - 1)]
-			if s.dice[t] < s.cap_of(t):
+			if s.dice[t] < s.cap_of(t) and (t != oracle or own.size() == 1):
 				s.dice[t] += 1
 				extra -= 1
 	if s.has_rule(Mechanics.HEROES):
@@ -177,7 +188,7 @@ static func create(realm: RealmMap, player_defs: Array, rng: RandomNumberGenerat
 	if head_start:
 		for p in s.players:
 			p.head_start = s.head_start_dice(p.index)
-			var left := s._place(p.index, p.head_start, rng, {})
+			var left := s._place(p.index, p.head_start, rng, {}, oracle)
 			p.reserve = mini(RESERVE_CAP, left)
 	return s
 
@@ -226,7 +237,7 @@ static func _shuffle(arr: Array, rng: RandomNumberGenerator) -> void:
 # --- Effects ----------------------------------------------------------------------------------
 
 ## The merged effect parts of player `p`: their gods' boons (and, once awake, the secondary god's boon
-## and bane), their rites, the wonders they hold, the age and the omen.
+## and bane), their rites, the age and the omen.
 func effects_of(p: int) -> Dictionary:
 	return players[p].effects
 
@@ -250,10 +261,6 @@ func _parts(p: int) -> Array:
 		var r := Rites.rite(id)
 		if r.has("fx"):
 			out.append(["Rite · %s" % r["name"], r["fx"]])
-	for t: int in wonders:
-		if owners[t] == p:
-			var w := Wonders.wonder(wonders[t])
-			out.append(["Wonder · %s" % w["name"], w["fx"]])
 	if age >= 0:
 		out.append([Ages.age_name(age, look), Ages.FX[age]])
 	if omen != "":
@@ -293,34 +300,20 @@ func _fx(p: int, key: String, default: Variant = 0) -> Variant:
 	return players[p].effects.get(key, default)
 
 
-## The most dice a territory of player `p` holds (before a Forge's aura, see cap_of).
+## The most dice a territory of player `p` holds.
 func max_dice(p: int) -> int:
 	return BASE_MAX_DICE + int(_fx(p, "max_dice_bonus"))
 
 
-## The most dice territory `t` holds: its owner's cap, +1 inside one of their Forges' aura.
+## The most dice territory `t` holds (its owner's cap).
 func cap_of(t: int) -> int:
-	return max_dice(owners[t]) + (HolySites.FORGE_CAP if in_aura(t, HolySites.FORGE) else 0)
+	return max_dice(owners[t])
 
 
-## Is territory `t` inside the aura of a site of `kind` held by its owner (the site's own territory or
-## one next to it)? Auras do not add up.
-func in_aura(t: int, kind: String) -> bool:
-	if sites.is_empty():
-		return false
-	var o := owners[t]
-	if sites.get(t, "") == kind:
-		return true
-	for nb in map.neighbors(t):
-		if sites.get(nb, "") == kind and owners[nb] == o:
-			return true
-	return false
-
-
-## How many sites of `kind` player `p` holds.
+## How many sites of `kind` stand on player `p`'s land.
 func sites_held(p: int, kind: String) -> int:
 	var n := 0
-	for t: int in sites:
+	for t: int in built:
 		if sites[t] == kind and owners[t] == p:
 			n += 1
 	return n
@@ -452,36 +445,16 @@ func hero_at(p: int) -> int:
 	return -1
 
 
-## The territories an attack from `from` may reach: its neighbours, and from a Gate everything up to
-## HolySites.GATE_REACH steps away (under fog only what its owner sees).
+## The territories an attack from `from` may reach: its neighbours.
 func targets_from(from: int) -> Array[int]:
 	var out: Array[int] = []
 	for nb in map.neighbors(from):
 		out.append(nb)
-	if sites.get(from, "") != HolySites.GATE:
-		return out
-	var p := owners[from]
-	var frontier: Array[int] = out.duplicate()
-	var seen := {from: true}
-	for t in out:
-		seen[t] = true
-	for step in HolySites.GATE_REACH - 1:
-		var next: Array[int] = []
-		for t in frontier:
-			for nb in map.neighbors(t):
-				if not seen.has(nb):
-					seen[nb] = true
-					next.append(nb)
-					if can_see(p, nb):
-						out.append(nb)
-		frontier = next
 	return out
 
 
 func can_reach(from: int, to: int) -> bool:
-	if map.are_adjacent(from, to):
-		return true
-	return sites.get(from, "") == HolySites.GATE and targets_from(from).has(to)
+	return map.are_adjacent(from, to)
 
 
 ## Why `from` may not attack `to` ("" = it may).
@@ -532,7 +505,7 @@ func can_attack_from(from: int) -> bool:
 
 ## The effect parts of player `p` that set effect `key`, as [["God · Power", value], ...]; a god's boon
 ## and bane are listed separately (Ares gives +2 attack with Bloodlust and -1 defence with Reckless),
-## and so are rites, wonders, the age and the omen.
+## and so are rites, the age and the omen.
 func sources(p: int, key: String) -> Array:
 	var out: Array = []
 	for part in _parts(p):
@@ -569,10 +542,6 @@ func attack_modifiers(from: int, to: int) -> Dictionary:
 	def.append_array(sources(d, "defense_bonus"))
 	if wards.has(to) and wards[to]["player"] == d:
 		def.append([str(wards[to].get("source", "Ward")) + " (ward)", wards[to]["bonus"]])
-	if in_aura(to, HolySites.SANCTUARY):
-		def.append(["Sanctuary · %s" % HolySites.site_name(HolySites.SANCTUARY, look), HolySites.SANCTUARY_DEFENSE])
-	if wonders.has(to):
-		def.append(["Wonder · %s (its walls)" % Wonders.wonder(wonders[to])["name"], Wonders.DEFENSE])
 	if champion_at(to) == Forge.HERO:
 		def.append(["%s (hero, level %d)" % [Heroes.hero_name(players[d].pantheon), players[d].hero_level], players[d].hero_level])
 	return {"attack": att, "defense": def}
@@ -614,7 +583,7 @@ static func _sum(values: Array) -> int:
 ##  dice), tie (how a tie was decided, "" if none), after ([text]: what the gods did after the battle),
 ##  gains / losses ({territory: dice}), awakened: bool, eliminated: player or -1,
 ##  attack_champion / defense_champion (the champion die of each stack, the last of its rolls; "" none),
-##  events ([{type: "hero_level" | "hero_fell" | "forged_lost" | "wonder_taken" | "site_taken", ...}])}
+##  events ([{type: "hero_level" | "hero_fell" | "forged_lost" | "site_razed" | "site_taken", ...}])}
 func attack(from: int, to: int, rng: RandomNumberGenerator) -> Dictionary:
 	assert(can_attack(from, to))
 	var a := owners[from]
@@ -672,13 +641,13 @@ func attack(from: int, to: int, rng: RandomNumberGenerator) -> Dictionary:
 		if att_champion != "":
 			champions.erase(from)
 			champions[to] = att_champion
-		if wonders.has(to):
-			_refresh_effects(players[a])
-			_refresh_effects(players[d])
-			result["after"].append("%s is taken: its power passes to %s" % [Wonders.wonder(wonders[to])["name"], players[a].name])
-			result["events"].append({"type": "wonder_taken", "player": a, "from_player": d, "pantheon": wonders[to]})
-		if sites.has(to):
+		if built.has(to) and HolySites.STANDING.has(sites[to]):  # the Oracle changes hands with its land
+			result["after"].append("%s takes %s" % [players[a].name, HolySites.site_name(sites[to], look)])
 			result["events"].append({"type": "site_taken", "player": a, "from_player": d, "kind": sites[to]})
+		elif built.has(to):  # the defender's site is razed; the new holder may build their own
+			built.erase(to)
+			result["after"].append("%s is razed" % HolySites.site_name(sites[to], look))
+			result["events"].append({"type": "site_razed", "player": a, "from_player": d, "kind": sites[to]})
 		var bonus: int = _fx(a, "conquest_bonus") if conquests_this_turn == 0 else 0
 		dice[to] = mini(moving + bonus, cap_of(to))
 		if bonus > 0 and dice[to] > moving:
@@ -692,7 +661,7 @@ func attack(from: int, to: int, rng: RandomNumberGenerator) -> Dictionary:
 		if att_champion == Forge.HERO:
 			_hero_victory(a, result)
 		result["awakened"] = _check_awakening(players[a])
-		_enforce_caps(d)  # a lost Forge or wonder may leave stacks over their cap
+		_enforce_caps(d)  # a lost power may leave stacks over their cap
 		if territories_of(d).is_empty():
 			players[d].eliminated = true
 			players[d].hero_down = -1
@@ -856,9 +825,9 @@ func buy_rite(id: String) -> Dictionary:
 	return {"player": current, "rite": id, "cost": cost, "awakened": woke}
 
 
-## What forging a die costs player `p` (less while they hold a Forge site).
-func forge_cost(p: int) -> int:
-	return Forge.COST_WITH_FORGE if holds_site(p, HolySites.FORGE) else Forge.COST
+## What forging a die costs player `p`.
+func forge_cost(_p: int) -> int:
+	return Forge.COST
 
 
 ## Why the current player may not forge a `kind` die on `target` ("" = may; target -1 checks only the
@@ -923,6 +892,42 @@ func march(to: int) -> Dictionary:
 	return {"player": current, "from": from, "to": to}
 
 
+## Why the current player may not build the site of the sacred ground `t` ("" = may; -1 checks only
+## whether they hold a ground to build on and the favour for it).
+func build_block_reason(t: int = -1) -> String:
+	if not has_rule(Mechanics.SITES):
+		return "Holy sites are not part of this war."
+	var p := players[current]
+	if t < 0:
+		var cheapest := -1
+		for g: int in sites:
+			if owners[g] == current and not built.has(g):
+				var cost: int = HolySites.BUILD_COST.get(sites[g], 0)
+				cheapest = cost if cheapest < 0 else mini(cheapest, cost)
+		if cheapest < 0:
+			return "You hold no sacred ground to build on."
+		return "" if p.favor >= cheapest else "Needs %d favour." % cheapest
+	if not sites.has(t):
+		return "Only a sacred ground can carry a site."
+	if owners[t] != current:
+		return "Choose a sacred ground of yours."
+	if built.has(t) or not HolySites.BUILD_COST.has(sites[t]):
+		return "%s already stands here." % HolySites.site_name(sites[t], look)
+	if p.favor < HolySites.BUILD_COST[sites[t]]:
+		return "Needs %d favour." % HolySites.BUILD_COST[sites[t]]
+	return ""
+
+
+## Builds the site of the sacred ground `t` for the current player. Returns {player, target, kind, cost}.
+func build(t: int) -> Dictionary:
+	assert(build_block_reason(t) == "")
+	var p := players[current]
+	var cost: int = HolySites.BUILD_COST[sites[t]]
+	p.favor -= cost
+	built[t] = true
+	return {"player": current, "target": t, "kind": sites[t], "cost": cost}
+
+
 ## How many dice the current player would get for ending the turn now (before the reserve).
 func reinforcement_preview(p: int) -> int:
 	var base := largest_region(p) + int(_fx(p, "reinforce_bonus")) + HolySites.TEMPLE_REINFORCE * sites_held(p, HolySites.TEMPLE)
@@ -979,8 +984,10 @@ func end_turn(rng: RandomNumberGenerator) -> Dictionary:
 
 ## Places `pool` dice one at a time on random territories of player `p` that are not full (border
 ## territories first for a smart_reinforce god). Counts them in `placed` (t -> n); returns what did not fit.
-func _place(p: int, pool: int, rng: RandomNumberGenerator, placed: Dictionary) -> int:
+func _place(p: int, pool: int, rng: RandomNumberGenerator, placed: Dictionary, skip: int = -1) -> int:
 	var own := territories_of(p)
+	if own.size() > 1:
+		own.erase(skip)
 	var first: Array[int] = []
 	if _fx(p, "smart_reinforce", false):
 		for t in own:

@@ -3,6 +3,8 @@
     python tools/prepare_assets.py            # everything
     python tools/prepare_assets.py dice       # only the dice faces
     python tools/prepare_assets.py generated  # only the generated art (dice towers, key art and app icon, HUD icons, effects)
+    python tools/prepare_assets.py mythic     # only the mythic mechanics' art (sites, heroes, ages, omens, dice, rites, buildings)
+    --source=D:/assets/images/dice-wars       # where the generated art is (default: the first of ART_SOURCES that exists)
     python tools/prepare_assets.py --preview  # also writes tools/_dice_preview.png (a contact sheet)
 
 Sources (outside the project):
@@ -30,6 +32,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 GODOT = ROOT.parent.parent  # Documents/Godot
 DICE_SRC = GODOT / "assets" / "images" / "dice-wars" / "dice"
+ART_SOURCES = [GODOT / "assets" / "images" / "dice-wars", Path("D:/assets/images/dice-wars")]
 TILE_SHIFTER = GODOT / "games" / "tile-shifter-godot"
 CHASM = GODOT / "games" / "chasm-of-knights"
 
@@ -200,8 +203,10 @@ if __name__ == "__main__":
         prepare_themes()
     if "shared" in what:
         prepare_shared()
-    if "generated" in what:  # towers, key art, icons, effects (see tools/generated_art.py)
+    if "generated" in what or "mythic" in what:  # towers, key art, icons, effects, the mechanics (tools/generated_art.py)
         import generated_art
-        generated_art.prepare(GODOT / "assets" / "images" / "dice-wars", ROOT / "assets")
+        given = [a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--source=")]
+        source = Path(given[0]) if given else next((p for p in ART_SOURCES if p.exists()), ART_SOURCES[0])
+        generated_art.prepare(source, ROOT / "assets", only_mythic="generated" not in what)
     if "--preview" in sys.argv and faces:
         preview(faces)

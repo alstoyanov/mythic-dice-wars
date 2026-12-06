@@ -3,7 +3,7 @@ extends Button
 ## A round button with an icon drawn in code (no image files), coloured from the current theme.
 ## `primary` makes it the main action of a screen (accent fill, larger).
 
-enum Icon { PLAY, BACK, NEXT, CLOSE, SETTINGS, HELP, QUIT, INFO, SOUND, MUSIC, BOOK, CREATURE, RESTART, ONLINE, PLAYERS }
+enum Icon { PLAY, BACK, NEXT, CLOSE, SETTINGS, HELP, QUIT, INFO, SOUND, MUSIC, BOOK, CREATURE, RESTART, ONLINE, PLAYERS, FOCUS }
 
 var icon_kind: Icon = Icon.PLAY
 var primary: bool = false
@@ -114,6 +114,13 @@ class Glyph extends Control:
 						var a := PI + i * PI / 12.0
 						shoulders.append(c + o + Vector2(cos(a) * r * 0.68 * s, r * 0.78 * s + sin(a) * r * 0.6 * s))
 					draw_colored_polygon(shoulders, tone)
+			IconButton.Icon.FOCUS:  # a sight: a ring, a dot and four ticks (re-centre the view)
+				var w := maxf(2.5, r * 0.26)
+				draw_arc(c, r * 0.75, 0.0, TAU, 32, col, w, true)
+				draw_circle(c, r * 0.18, col)
+				for i in 4:
+					var d := Vector2.from_angle(i * TAU / 4.0)
+					draw_line(c + d * r * 0.45, c + d * r * 1.15, col, w, true)
 			IconButton.Icon.BACK:  # arrow pointing left
 				var w := maxf(3.0, r * 0.32)
 				draw_line(c + Vector2(r, 0.0), c + Vector2(-r * 0.85, 0.0), col, w, true)

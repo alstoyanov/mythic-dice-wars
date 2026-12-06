@@ -77,7 +77,13 @@ static var _atlas_size := Vector2.ONE
 static var _white_uv := Vector2.ZERO  ## a white spot for the dark body (tinted by the vertex colour)
 
 
-## Every pantheon's six faces in one texture (a row per skin, with mipmaps), built once.
+## The skin of a pantheon's hero die: its hero's portrait on a gold face (a row of the atlas).
+static func hero_skin(pantheon: String) -> String:
+	return "hero:" + pantheon
+
+
+## Every pantheon's six faces in one texture (a row per skin, with mipmaps), built once; then a row per
+## pantheon's hero die (hero_skin).
 static func atlas() -> Texture2D:
 	if _atlas != null:
 		return _atlas
@@ -85,8 +91,11 @@ static func atlas() -> Texture2D:
 	for p in GodCatalog.PANTHEONS:
 		if not skins.has(p["dice"]):
 			skins.append(p["dice"])
+	var heroes: Array[String] = []
+	for p in GodCatalog.PANTHEONS:
+		heroes.append(p["id"])
 	var cell := ATLAS_FACE + 2 * ATLAS_PAD
-	var img := Image.create(cell * 7, cell * skins.size(), false, Image.FORMAT_RGBA8)
+	var img := Image.create(cell * 7, cell * (skins.size() + heroes.size()), false, Image.FORMAT_RGBA8)
 	for r in skins.size():
 		var ok := true
 		for v in 6:
@@ -102,6 +111,14 @@ static func atlas() -> Texture2D:
 			img.blit_rect(f, Rect2i(0, 0, ATLAS_FACE, ATLAS_FACE), Vector2i(v * cell + ATLAS_PAD, r * cell + ATLAS_PAD))
 		if ok:
 			_atlas_rows[skins[r]] = r
+	for i in heroes.size():
+		var f := _hero_face(heroes[i])
+		if f == null:
+			continue
+		var r := skins.size() + i
+		for v in 6:
+			img.blit_rect(f, Rect2i(0, 0, ATLAS_FACE, ATLAS_FACE), Vector2i(v * cell + ATLAS_PAD, r * cell + ATLAS_PAD))
+		_atlas_rows[hero_skin(heroes[i])] = r
 	# The 7th column of the first row: white, for the dice bodies.
 	img.fill_rect(Rect2i(6 * cell, 0, cell, cell), Color.WHITE)
 	img.generate_mipmaps()
@@ -109,6 +126,30 @@ static func atlas() -> Texture2D:
 	_atlas_size = Vector2(img.get_width(), img.get_height())
 	_white_uv = Vector2((6 * cell + cell / 2.0) / _atlas_size.x, (cell / 2.0) / _atlas_size.y)
 	return _atlas
+
+
+## A hero die's face: a gold plate with a darker rim, the hero's portrait in a disc in the middle.
+static func _hero_face(pantheon: String) -> Image:
+	var token := RealmView.hero_token(pantheon)
+	if token == null:
+		return null
+	var n := ATLAS_FACE
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var gold := Color(0.95, 0.76, 0.3)
+	for y in n:
+		for x in n:
+			var edge := mini(mini(x, y), mini(n - 1 - x, n - 1 - y))
+			var shade := 1.0 - 0.25 * float(y) / n
+			var c := gold * shade
+			if edge < 5:
+				c = gold.darkened(0.45)
+			c.a = 1.0
+			img.set_pixel(x, y, c)
+	var face_img := token.get_image()
+	face_img.resize(n - 16, n - 16, Image.INTERPOLATE_LANCZOS)
+	face_img.convert(Image.FORMAT_RGBA8)
+	img.blend_rect(face_img, Rect2i(0, 0, n - 16, n - 16), Vector2i(8, 8))
+	return img
 
 
 ## A face's place in the atlas, in UV (0..1) coordinates.
@@ -124,8 +165,10 @@ static func column_offsets(w: float) -> Array[Vector2]:
 
 
 ## Adds a stack of `count` dice (columns of up to four) centred on `base`. `seed_value` picks which
-## faces show, so a stack keeps its look between frames.
-static func add_stack(mb: MeshBuilder, base: Vector2, w: float, count: int, skin: String, tint: Color, seed_value: int) -> void:
+## faces show, so a stack keeps its look between frames. `champion_skin`: the top die of the front
+## column is a champion die of this skin and `champion_tint` (a hero's portrait die, a plain forged die).
+static func add_stack(mb: MeshBuilder, base: Vector2, w: float, count: int, skin: String, tint: Color, seed_value: int,
+		champion_skin: String = "", champion_tint: Color = Color.WHITE) -> void:
 	if count <= 0:
 		return
 	var columns: Array = []
@@ -143,8 +186,11 @@ static func add_stack(mb: MeshBuilder, base: Vector2, w: float, count: int, skin
 	# back to front: the column with the smallest y first
 	columns.sort_custom(func(a: Array, b: Array) -> bool: return a[0].y < b[0].y)
 	var step_h := step(w)
-	for col in columns:
+	for ci in columns.size():
+		var col: Array = columns[ci]
 		for k in col[1]:
 			var hash_v := absi(hash(seed_value * 31 + k * 7 + int(col[0].x * 10.0)))
 			var values := [1 + hash_v % 6, 1 + (hash_v / 6) % 6, 1 + (hash_v / 36) % 6]
-			add_cube(mb, base + col[0] - Vector2(0.0, step_h * k), w, skin, values, tint)
+			var champion: bool = champion_skin != "" and ci == columns.size() - 1 and k == int(col[1]) - 1
+			add_cube(mb, base + col[0] - Vector2(0.0, step_h * k), w, champion_skin if champion else skin, values,
+				Color(champion_tint, tint.a) if champion else tint)

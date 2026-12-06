@@ -36,6 +36,7 @@ func _build() -> void:
 				GameSettings.custom_rules.append(id)
 			elif not on:
 				GameSettings.custom_rules.erase(id)
+			_show_state(row, check, id)
 			changed.emit())
 		row.add_child(check)
 		var line := Label.new()
@@ -45,4 +46,19 @@ func _build() -> void:
 		line.add_theme_font_size_override("font_size", roundi(14 * k))
 		line.modulate = Color(1, 1, 1, 0.75)
 		row.add_child(line)
+		_show_state(row, check, id)
 	back_row()
+
+
+## The switch's small icon hardly shows whether it is on: "On" or "Off" in its text, the row bright in
+## the accent colour when on and dimmed when off.
+func _show_state(row: Control, check: CheckButton, id: String) -> void:
+	var on := check.button_pressed
+	check.text = "%s  —  %s" % [Mechanics.NAMES[id], "On" if on else "Off"]
+	var accent: Color = UiTheme.current_palette()["accent"]
+	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+		if on:
+			check.add_theme_color_override(state, accent)
+		else:
+			check.remove_theme_color_override(state)
+	row.modulate = Color.WHITE if on else Color(1, 1, 1, 0.6)

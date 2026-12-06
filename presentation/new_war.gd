@@ -72,11 +72,13 @@ func _ready() -> void:
 	if not Mechanics.available().is_empty():
 		_option(options, "Rules", Mechanics.PRESETS.map(func(p: String) -> String: return _preset_text(p)),
 			Mechanics.PRESETS.find(GameSettings.rules_preset), func(i: int) -> void:
-				GameSettings.rules_preset = Mechanics.PRESETS[i]
-				if GameSettings.rules_preset == "custom":
-					_open_custom())
+				GameSettings.rules_preset = Mechanics.PRESETS[i])
 		_rules_pick = _picks[-1]
-		_rules_pick.tooltip_text = "Classic: the rules as they were. Mythic: holy sites, omens, heroes, rites, ages, forged dice and wonders. Custom: choose."
+		# Custom opens its page whenever it is picked, also when it already was (item_selected is then silent).
+		_rules_pick.get_popup().index_pressed.connect(func(i: int) -> void:
+			if Mechanics.PRESETS[i] == "custom":
+				_open_custom())
+		_rules_pick.tooltip_text = "Classic: the rules as they were. Mythic: holy sites, omens, heroes, rites, ages and forged dice. Custom: choose."
 
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER

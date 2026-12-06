@@ -39,6 +39,7 @@ static func ensure_loaded() -> void:
 
 
 static func save() -> void:
+	ensure_loaded()  # else a save before any read (New War -> Start) would wipe the progress
 	var cfg := ConfigFile.new()
 	for id in won:
 		cfg.set_value("won", id, won[id])

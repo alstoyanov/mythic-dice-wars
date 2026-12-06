@@ -109,7 +109,7 @@ func _card(parent: Control, p: MatchState.PlayerState, width: float, leads: bool
 			"Reinforcements at the end of the turn")
 		_stat(stats, "reserve", "?" if hidden else str(p.reserve), "Res. ", "Reserve: dice waiting for room")
 		_stat(stats, "favour", str(p.favor), "Fav. ", "Favour: pays for miracles")
-		var mythic := PlayerPanel._mythic_text(state, p)  # the hero, rites, holy sites and wonders
+		var mythic := PlayerPanel._mythic_text(state, p)  # the hero, rites, holy sites
 		if mythic[0] != "":
 			var line := _label(info, mythic[0], 13)
 			line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

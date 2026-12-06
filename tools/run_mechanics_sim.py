@@ -10,7 +10,7 @@ The raw records stay in build/mechanics_sim/ (one JSON per process); --configs p
 keeps the others' records for the report.
 
 A mechanic's "holder wins N×" is compared with the same war's baseline: the player with the most land at
-round 5 already wins more than their share, whatever the rules, so a site or a wonder is too strong only
+round 5 already wins more than their share, whatever the rules, so a site is too strong only
 when holding it wins clearly more than leading in land does.
 """
 import argparse
@@ -32,7 +32,7 @@ GODOT_CANDIDATES = [
     os.path.join(os.path.dirname(os.path.dirname(ROOT)), "ide", "Godot_v4.7.2-stable_win64_console.exe"),
     "godot",
 ]
-CONFIGS = ["classic", "sites", "omens", "heroes", "rites", "ages", "forge", "wonders", "mythic", "mythic_epic"]
+CONFIGS = ["classic", "sites", "omens", "heroes", "rites", "ages", "forge", "mythic", "mythic_epic"]
 CHUNK = 60  # wars per process
 
 
@@ -98,7 +98,14 @@ def measure(wars: list) -> dict:
     seen = {g for g in games if games[g] * done[0]["players"] >= 12}
     ratios = [wins.get(g, 0) / games[g] for g in seen]
     m["god_spread"] = statistics.pstdev(ratios) if len(ratios) > 2 else float("nan")
-    # Sites: the player holding the most sites at round 6, and holders of each kind.
+    # Sites: what is built and razed; the player with the most sites standing at round 6, and holders of each kind.
+    with_sites = [w for w in done if "built" in w]
+    if with_sites:
+        m["built_temples"] = statistics.mean(w["built"]["temple"] for w in with_sites)
+        m["built_oracles"] = statistics.mean(w["built"]["oracle"] for w in with_sites)
+        m["razed"] = statistics.mean(w["razed"] for w in with_sites)
+        firsts = [w["first_temple"] for w in with_sites if w["first_temple"] > 0]
+        m["first_temple"] = statistics.mean(firsts) if firsts else float("nan")
     top = [0.0, 0.0]
     kinds: dict = {}
     for w in done:
@@ -153,14 +160,6 @@ def measure(wars: list) -> dict:
     m["flood_lost"] = statistics.mean(w["flood_lost"] for w in done)
     m["forged_bronze"] = statistics.mean(w["forged"]["bronze"] / w["players"] for w in done)
     m["forged_fury"] = statistics.mean(w["forged"]["fury"] / w["players"] for w in done)
-    m["wonder_captures"] = statistics.mean(w["wonder_captures"] for w in done)
-    cap = [0.0, 0.0]
-    for w in done:
-        for p, held in enumerate(w.get("captured_wonder_r8") or []):
-            if held:
-                cap[0] += 1 if p == w["winner"] else 0
-                cap[1] += 1.0 / w["players"]
-    m["captured_wonder"] = ratio(*cap) if cap[1] else float("nan")
     return m
 
 
@@ -211,9 +210,10 @@ def report(by_config: dict) -> str:
                     k = m["god_spread"] / base["god_spread"]
                     lines.append(f"| {c}: god spread ≤ 1.25× Classic's | {k:.2f}× | {check(k <= 1.25)} |")
     s = ms.get("sites", {})
-    if s.get("sites_top") is not None and not math.isnan(s.get("sites_top", float("nan"))):
-        k = s["sites_top"] / s["leader"]
-        lines.append(f"| sites: most sites at round 6 wins ≤ 1.15× the land leader's {s['leader']:.2f} | {s['sites_top']:.2f} ({k:.2f}×) | {check(k <= 1.15)} |")
+    temple = s.get("site_kinds", {}).get("temple", float("nan"))
+    if not math.isnan(temple):
+        k = temple / s["leader"]
+        lines.append(f"| sites: a Temple standing at round 6 wins ≤ 1.0× the land leader's {s['leader']:.2f} | {temple:.2f} ({k:.2f}×) | {check(k <= 1.0)} |")
     h = ms.get("heroes", {})
     if not math.isnan(h.get("hero_top", float("nan"))):
         lines.append(f"| heroes: highest hero at round 8 wins ≤ 1.8× | {h['hero_top']:.2f} | {check(h['hero_top'] <= 1.8)} |")
@@ -226,14 +226,12 @@ def report(by_config: dict) -> str:
     a = ms.get("ages", {})
     if "calendar" in a:
         lines.append(f"| ages: the calendar decides 10–40% | {a['calendar'] * 100:.0f}% | {check(0.10 <= a['calendar'] <= 0.40)} |")
-    w = ms.get("wonders", {})
-    if not math.isnan(w.get("captured_wonder", float("nan"))):
-        k = w["captured_wonder"] / w["leader"]
-        lines.append(f"| wonders: a captured wonder at round 8 wins ≤ 1.0× the land leader's {w['leader']:.2f} | {w['captured_wonder']:.2f} ({k:.2f}×) | {check(k <= 1.0)} |")
     lines += ["", "## Each mechanic", ""]
     if s:
         kinds = ", ".join(f"{k} {v:.2f}" for k, v in sorted(s.get("site_kinds", {}).items()))
-        lines.append(f"- **Holy sites:** the player holding the most sites at round 6 wins {fmt(s.get('sites_top'))}×; "
+        lines.append(f"- **Holy sites:** {fmt(s.get('built_temples'), 1)} Temples "
+                     f"built per war (the first Temple in round {fmt(s.get('first_temple'), 1)}), {fmt(s.get('razed'), 1)} sites razed; "
+                     f"the player with the most sites standing at round 6 wins {fmt(s.get('sites_top'))}×; "
                      f"holders of each kind at round 6: {kinds}.")
     if h:
         lines.append(f"- **Heroes:** average final level {fmt(h.get('hero_level'))}; the highest hero at round 8 wins "
@@ -247,9 +245,6 @@ def report(by_config: dict) -> str:
     f = ms.get("forge", {})
     if f:
         lines.append(f"- **Forged dice:** per player {fmt(f.get('forged_bronze'), 1)} bronze and {fmt(f.get('forged_fury'), 1)} fury.")
-    if w:
-        lines.append(f"- **Wonders:** {fmt(w.get('wonder_captures'), 1)} wonders change hands per war; a player holding a "
-                     f"captured wonder at round 8 wins {fmt(w.get('captured_wonder'))}×.")
     lines += ["", "Small samples are noisy: a god is counted only once seen 12 times; rerun with more wars before "
               "changing numbers. The computer players use rites, forged dice and heroes by simple rules "
               "(MECHANICS.md §5.4, §6.3, §9.3), so human play may differ.", ""]

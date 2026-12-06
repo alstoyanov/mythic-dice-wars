@@ -279,8 +279,8 @@ func _check_state(s: MatchState) -> bool:
 		if s.dice[t] < 1 or s.dice[t] > s.cap_of(t):
 			print("territory %d has %d dice (cap %d)" % [t, s.dice[t], s.cap_of(t)])
 			return false
-	# The mythic mechanics: champions on real territories, one hero per player at most, sites and
-	# wonders on real territories, a hero that is down is not on the map.
+	# The mythic mechanics: champions on real territories, one hero per player at most, sites on real
+	# territories, a hero that is down is not on the map.
 	var heroes := {}
 	for t: int in s.champions:
 		if t < 0 or t >= s.owners.size():
@@ -299,9 +299,9 @@ func _check_state(s: MatchState) -> bool:
 		if t < 0 or t >= s.owners.size():
 			print("a site off the map: %d" % t)
 			return false
-	for t: int in s.wonders:
-		if t < 0 or t >= s.owners.size():
-			print("a wonder off the map: %d" % t)
+	for t: int in s.built:
+		if not s.sites.has(t):
+			print("a site built off its ground: %d" % t)
 			return false
 	return true
 
