@@ -85,6 +85,17 @@ func _run() -> void:
 			get_tree().current_scene._show_ending()
 			await get_tree().create_timer(0.6).timeout
 			_save(out, "campaign_story" + suffix)
+		if screen == "help":  # every page, its animation caught at a telling moment (--help_at=<seconds>)
+			var help := get_tree().current_scene
+			var at := 3.4
+			for arg in OS.get_cmdline_user_args():
+				if arg.begins_with("--help_at="):
+					at = float(arg.get_slice("=", 1))
+			for i in help._pages.size():
+				help._show(i)
+				help._stage._t = at
+				await get_tree().create_timer(0.15).timeout
+				_save(out, "help_%02d%s" % [i, suffix])
 		if screen == "god_book":  # its other pages: a realm's gods, and the god with the longest story
 			var book: GodBook = get_tree().current_scene
 			book._show("gods")

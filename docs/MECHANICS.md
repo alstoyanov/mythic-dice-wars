@@ -401,7 +401,7 @@ says how far it runs.
   (once per mechanic; `GameSettings.seen_tips`; Settings can show them again).
 - **The territory card:** hovering or selecting a territory describes everything on it (§13.1).
 - **Status line:** the Oracle in the HUD line; every rite, forged die, march and age change is said as it happens.
-- **Help:** one section per mechanic, the same text as the tips (`Mechanics.TEXT`).
+- **Help:** one page per mechanic: its pictures as a slideshow, each with its name and effect, and `Mechanics.SUMMARY`.
 
 ### 13.1 Seeing the mechanics
 
