@@ -33,9 +33,10 @@ static var ai_level: int = 1  ## see AiPlayer.LEVEL_NAMES
 static var awakening: String = "milestone"  ## when secondary gods wake: "milestone" or "start"
 static var head_start: bool = true  ## later players get a head start against the first-mover advantage
 static var fog: bool = false  ## fog of war: everyone sees only their own territories and their neighbours
-## The mythic mechanics (docs/MECHANICS.md): "classic", "mythic" or "custom" (then `custom_rules`).
-static var rules_preset: String = "classic"
-static var custom_rules: Array = []  ## mechanic ids (Mechanics.ALL) of the Custom preset
+## The kind of war (New War's Rules step): "classic" (dice and land only, no gods) or "mythic" (the gods,
+## and the mythic mechanics in `mythic_rules`, docs/MECHANICS.md).
+static var mode: String = "mythic"
+static var mythic_rules: Array = []  ## mechanic ids (Mechanics.ALL) on in a Mythic war; every one at first
 ## The tips for the mechanics: shown at the start of a war for each mechanic not yet taught.
 static var show_tips: bool = true
 static var seen_tips: Array = []  ## mechanic ids (and "epic") already explained
@@ -55,6 +56,7 @@ static func ensure_loaded() -> void:
 	if _loaded:
 		return
 	_loaded = true
+	mythic_rules = Array(Mechanics.available())
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS_PATH) != OK:
 		return
@@ -81,10 +83,15 @@ static func ensure_loaded() -> void:
 	awakening = str(cfg.get_value("war", "awakening", awakening))
 	head_start = bool(cfg.get_value("war", "head_start", head_start))
 	fog = bool(cfg.get_value("war", "fog", fog))
-	rules_preset = str(cfg.get_value("war", "rules_preset", rules_preset))
-	if not Mechanics.PRESETS.has(rules_preset):
-		rules_preset = "classic"
-	custom_rules = Mechanics.rules_from(cfg.get_value("war", "custom_rules", [])).keys()
+	if cfg.has_section_key("war", "mode"):
+		mode = "classic" if str(cfg.get_value("war", "mode", mode)) == "classic" else "mythic"
+		mythic_rules = Mechanics.rules_from(cfg.get_value("war", "mythic_rules", [])).keys()
+	else:  # settings from before the steps: a preset, whose Classic had the gods but no mechanics
+		match str(cfg.get_value("war", "rules_preset", "mythic")):
+			"classic":
+				mythic_rules = []
+			"custom":
+				mythic_rules = Mechanics.rules_from(cfg.get_value("war", "custom_rules", [])).keys()
 	show_tips = bool(cfg.get_value("display", "show_tips", show_tips))
 	seen_tips = Array(cfg.get_value("display", "seen_tips", []))
 	online_players = clampi(int(cfg.get_value("online", "players", online_players)), 2, 6)
@@ -116,9 +123,14 @@ static func set_pantheon(id: String) -> void:
 	_fix_gods()
 
 
-## The rule set of a New War or Quick War (Mechanics.rules_for_preset).
+## The rule set of a New War or Quick War: none in Classic.
 static func war_rules() -> Dictionary:
-	return Mechanics.rules_for_preset(rules_preset, custom_rules)
+	return {} if mode == "classic" else Mechanics.rules_from(mythic_rules)
+
+
+## Whether the players of a New War or Quick War have gods (Mythic).
+static func gods_on() -> bool:
+	return mode != "classic"
 
 
 ## Seconds a battle's result stays on the battle screen (WAIT: until Continue).
@@ -149,8 +161,8 @@ static func save() -> void:
 	cfg.set_value("war", "awakening", awakening)
 	cfg.set_value("war", "head_start", head_start)
 	cfg.set_value("war", "fog", fog)
-	cfg.set_value("war", "rules_preset", rules_preset)
-	cfg.set_value("war", "custom_rules", custom_rules)
+	cfg.set_value("war", "mode", mode)
+	cfg.set_value("war", "mythic_rules", mythic_rules)
 	cfg.set_value("display", "show_tips", show_tips)
 	cfg.set_value("display", "seen_tips", seen_tips)
 	cfg.set_value("online", "players", online_players)

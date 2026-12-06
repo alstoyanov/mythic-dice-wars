@@ -8,8 +8,11 @@ func _ready() -> void:
 	var col := Ui.centered_column(self, 14)
 	Ui.title(col, "Mythic Dice Wars")
 	var realm := Label.new()
-	realm.text = "%s — %s and %s" % [GodCatalog.pantheon(GameSettings.pantheon)["realm"],
-		GodCatalog.god(GameSettings.primary)["name"], GodCatalog.god(GameSettings.secondary)["name"]]
+	if GameSettings.gods_on():
+		realm.text = "%s — %s and %s" % [GodCatalog.pantheon(GameSettings.pantheon)["realm"],
+			GodCatalog.god(GameSettings.primary)["name"], GodCatalog.god(GameSettings.secondary)["name"]]
+	else:
+		realm.text = "%s — Classic wars, no gods" % GodCatalog.pantheon(GameSettings.pantheon)["realm"]
 	realm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	realm.modulate = Color(1, 1, 1, 0.75)
 	col.add_child(realm)

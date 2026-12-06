@@ -35,11 +35,11 @@ the files it names).
 
 ### 2.1 The rule set of a war
 A war carries `rules`: the set of mechanics that are on (`MatchState.rules`, e.g. `{"sites": true, "heroes": true}`).
-An empty set is Classic. The rule set is fixed for the whole war, saved with it, and shown in the war's HUD.
+An empty set means no mechanics. The rule set is fixed for the whole war, saved with it, and shown in the war's HUD.
 
 | Where | Rule set |
 |---|---|
-| **New War / Quick War** | the *Rules* option: **Classic** (none), **Mythic** (all available), **Custom…** (a page of 7 switches) |
+| **New War / Quick War** | New War's *Rules* step: **Classic** (no mechanics, and no gods either) or **Mythic** (the gods, and a switch for each mechanic, all on at first) |
 | **Campaigns** | every mechanic introduced by this campaign or an earlier one (§12) |
 | **Online** | always Classic: the server runs the Classic rules (ONLINE.md); the lobby offers no Rules option |
 
@@ -519,7 +519,7 @@ war ends).
 
 | File | What |
 |---|---|
-| `core/mechanics.gd` | the switches: ids, names, texts, presets, kill switches, campaign intros, `rules_for_campaign` |
+| `core/mechanics.gd` | the switches: ids, names, texts, kill switches, campaign intros, `rules_for_campaign` |
 | `core/holy_sites.gd` | site kinds, costs, names by realm, where the grounds go and their fixed shapes (`shape_grounds`) |
 | `core/omens.gd` | the omens and their draw |
 | `core/ages.gd` | the ages, the calendar, names by realm |
@@ -535,7 +535,7 @@ war ends).
 | `presentation/world_panel.gd` | the age, the calendar and the omen, opened from the top bar's chips (§13.1) |
 | `presentation/action_button.gd` | the icon buttons with a badge |
 | `presentation/battle_panel.gd` | the bonus chips counted into the totals, champion dice |
-| `presentation/…` | New War's Rules option and Custom page, the Build / Rites / Forge / Hero buttons and pages, banners, tips, Help |
+| `presentation/…` | New War's Rules step (`new_war_rules.gd`), the Build / Rites / Forge / Hero buttons and pages, banners, tips, Help |
 | `tests/mechanics_sim.gd`, `tools/run_mechanics_sim.py` | the measurement (§14) |
 | `docs/art_prompts/11_…`–`16_…` | the art (§16) |
 

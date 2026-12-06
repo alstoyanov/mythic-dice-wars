@@ -1,8 +1,8 @@
 class_name Mechanics
 extends RefCounted
-## The optional mechanics (docs/MECHANICS.md): their ids, names and texts, the presets of the New War
-## screen, the kill switches, and which campaign teaches which. A war's rule set is a Dictionary
-## {mechanic id: true} (MatchState.rules); an empty one is Classic, the game as it was before them.
+## The optional mechanics (docs/MECHANICS.md): their ids, names and texts, the kill switches, and which
+## campaign teaches which. A war's rule set is a Dictionary {mechanic id: true} (MatchState.rules); New
+## War's Mythic wars choose any of them, its Classic wars have none (and no gods either).
 
 const SITES := "sites"
 const OMENS := "omens"
@@ -27,9 +27,6 @@ const AVAILABLE := {
 ## The Epic realm size (MapGenerator.SIZES["epic"]); false hides it from New War and the campaigns.
 const EPIC_AVAILABLE := true
 
-const PRESETS: Array[String] = ["classic", "mythic", "custom"]
-const PRESET_NAMES := {"classic": "Classic", "mythic": "Mythic (every mechanic)", "custom": "Custom…"}
-
 ## The campaign that introduces each mechanic (MECHANICS.md §12.1); a campaign plays with what it and
 ## every earlier campaign introduced.
 const CAMPAIGN_INTRO := {
@@ -50,7 +47,7 @@ const NAMES := {
 	FORGE: "Forged dice",
 }
 
-## One line each (New War's Custom page, the briefings).
+## One line each (New War's Rules step, the briefings).
 const SUMMARY := {
 	SITES: "Sacred grounds where you build a Temple with favour; under fog, the Oracle at the centre lifts it.",
 	OMENS: "Every round the sky gives one rule to everyone.",
@@ -98,14 +95,9 @@ static func rules_from(ids: Array) -> Dictionary:
 	return out
 
 
-## The rule set of a New War preset (`custom`: the chosen ids).
-static func rules_for_preset(preset: String, custom: Array = []) -> Dictionary:
-	match preset:
-		"mythic":
-			return rules_from(ALL)
-		"custom":
-			return rules_from(custom)
-	return {}
+## Every available mechanic (the simulations' and tests' "mythic").
+static func all_rules() -> Dictionary:
+	return rules_from(ALL)
 
 
 ## The rule set of a campaign: every mechanic introduced by it or an earlier one in the chain.

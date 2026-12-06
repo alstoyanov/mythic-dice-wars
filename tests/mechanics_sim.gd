@@ -30,9 +30,9 @@ func _init() -> void:
 		"classic":
 			pass
 		"mythic":
-			war_rules = Mechanics.rules_for_preset("mythic")
+			war_rules = Mechanics.all_rules()
 		"mythic_epic":
-			war_rules = Mechanics.rules_for_preset("mythic")
+			war_rules = Mechanics.all_rules()
 			size = "epic"
 			players = 6
 		_:

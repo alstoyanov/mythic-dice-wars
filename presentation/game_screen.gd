@@ -107,8 +107,10 @@ func _new_match() -> void:
 		CampaignProgress.campaign = ""
 	var aspect := 0.85 if room.x < room.y else 1.7
 	var realm := MapGenerator.generate(rng.randi(), MapGenerator.SIZES[GameSettings.map_size], aspect, GameSettings.grid)
-	var defs: Array = [{"name": "You", "pantheon": GameSettings.pantheon, "primary": GameSettings.primary,
-		"secondary": GameSettings.secondary, "is_ai": false}]
+	# Classic: no gods for anyone; the pantheons still give the dice and the rivals' names.
+	var gods := GameSettings.gods_on()
+	var defs: Array = [{"name": "You", "pantheon": GameSettings.pantheon, "primary": GameSettings.primary if gods else "",
+		"secondary": GameSettings.secondary if gods else "", "is_ai": false}]
 	# Opponents: other pantheons first, every god at most once.
 	var pantheons: Array = []
 	for p in GodCatalog.PANTHEONS:
@@ -120,6 +122,11 @@ func _new_match() -> void:
 		var pan: String = pantheons[i % pantheons.size()] if i < pantheons.size() else GodCatalog.PANTHEONS[rng.randi_range(0, GodCatalog.PANTHEONS.size() - 1)]["id"]
 		var prim := _pick_god(pan, GodCatalog.PRIMARY, used)
 		var sec := _pick_god(pan, GodCatalog.SECONDARY, used)
+		if not gods:
+			var rival := str(GodCatalog.pantheon(pan)["name"])
+			defs.append({"name": rival if i < pantheons.size() else "%s %d" % [rival, i / pantheons.size() + 1],
+				"pantheon": pan, "primary": "", "secondary": "", "is_ai": true, "ai_level": GameSettings.ai_level})
+			continue
 		defs.append({"name": GodCatalog.god(prim)["name"], "pantheon": pan, "primary": prim, "secondary": sec,
 			"is_ai": true, "ai_level": GameSettings.ai_level})
 	state = MatchState.create(realm, defs, rng, GameSettings.awakening, GameSettings.head_start, PackedInt32Array(),
@@ -205,8 +212,11 @@ func _build_ui() -> void:
 	add_child(_battle)
 	Looks.warm_towers(state.players.map(func(p: MatchState.PlayerState) -> String: return p.pantheon))
 	var me := state.players[human]
-	_gods_line.text = "%s — %s   ·   %s — %s" % [GodCatalog.god(me.primary)["name"], GodCatalog.god(me.primary)["boon_name"],
-		GodCatalog.god(me.secondary)["name"], GodCatalog.god(me.secondary)["boon_name"]]
+	if me.primary != "" and me.secondary != "":
+		_gods_line.text = "%s — %s   ·   %s — %s" % [GodCatalog.god(me.primary)["name"], GodCatalog.god(me.primary)["boon_name"],
+			GodCatalog.god(me.secondary)["name"], GodCatalog.god(me.secondary)["boon_name"]]
+	else:
+		_gods_line.text = "Classic war: dice and land, no gods"
 
 	# The buttons, as pictures in groups: the miracles; building, the rites, the forge and the hero; the views; then
 	# End turn. Leave is in the top bar's left corner, the age and the omen in its right one.
@@ -620,7 +630,8 @@ func _check_end() -> bool:
 			_end.play_win("Victory!", "%s: you hold the most land." % Ages.end_name(state.look))
 			_say("The calendar ended after %d rounds with you ahead." % (state.round_number - 1))
 		else:
-			_end.play_win("Victory!", "The realm kneels before %s." % GodCatalog.god(state.players[human].primary)["name"])
+			_end.play_win("Victory!", "The realm kneels before %s." % GodCatalog.god(state.players[human].primary)["name"]
+				if state.players[human].primary != "" else "The whole realm is yours.")
 			_say("You conquered the realm in %d rounds." % state.round_number)
 	else:
 		Sound.play_later("lose", 0.4)

@@ -1,5 +1,5 @@
 extends Control
-## New War, step 2: the primary god (a blessing without a price) and the secondary god (great power
+## New War, step 4 (WarSetup): the primary god (a blessing without a price) and the secondary god (great power
 ## with a severe flaw), from the chosen pantheon. On a computer or tablet, cards show the portrait and
 ## the powers; on a phone (no room for six cards) a row of portraits per role, with the chosen god's
 ## powers under it: the rows one above the other when it is held upright, side by side when sideways.
@@ -32,7 +32,11 @@ func _build() -> void:
 	for c in _col.get_children():
 		_col.remove_child(c)
 		c.queue_free()
-	Ui.title(_col, "Choose your gods")
+	if _in_campaign():
+		Ui.title(_col, "Choose your gods")
+	else:  # (no title on a short screen: the steps' bar names the step)
+		WarSetup.title(_col, "Choose your gods")
+		WarSetup.step_bar(_col, 3)
 	var primary := "Primary god — a blessing without a price"
 	var secondary := "Secondary god — great power, at a price"
 	if layout == "cards":
@@ -58,7 +62,10 @@ func _build() -> void:
 	Ui.wrap_to_screen(note)
 	Ui.start_back_row(_col, _on_start, func() -> void:
 		CampaignProgress.save()
-		get_tree().change_scene_to_file("res://presentation/campaign_screen.tscn" if _in_campaign() else "res://presentation/new_war.tscn"))
+		if _in_campaign():
+			get_tree().change_scene_to_file("res://presentation/campaign_screen.tscn")
+		else:
+			WarSetup.go(get_tree(), 2))
 
 
 ## A phone's row: the heading, the gods of `role` as portraits, and the chosen one's powers.

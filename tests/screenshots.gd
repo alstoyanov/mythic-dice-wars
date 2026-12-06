@@ -3,10 +3,10 @@ extends Node
 ##   godot --path . res://tests/screenshots.tscn -- --out=<folder> [--size=1280x800] [--pantheon=norse] [--grid=hex] [--fog=on|off]
 ##     [--screens=new_war,god_book] (only these; a list without game_screen skips the war's pictures) [--players=8]
 ##     [--campaign=long_winter[:<battle 1-6>]] (the campaign screen shows it, the war is its battle)
-##     [--rules=classic|mythic|sites,heroes,...] (the war's mythic mechanics) [--map=small|medium|large|epic]
+##     [--rules=classic|gods|mythic|sites,heroes,...] (Classic: no gods; gods: Mythic without mechanics) [--map=small|medium|large|epic]
 ## Also a smoke test: a script error on any screen shows in the output.
 
-const SCREENS := ["splash", "main_menu", "new_war", "god_select", "god_book", "account", "settings", "help", "campaigns",
+const SCREENS := ["splash", "main_menu", "new_war", "new_war_rules", "new_war_pantheon", "god_select", "god_book", "account", "settings", "help", "campaigns",
 	"campaign_screen", "game_screen"]
 
 
@@ -46,8 +46,8 @@ func _run() -> void:
 		elif arg.begins_with("--rules="):
 			GameSettings.ensure_loaded()
 			var rules := arg.get_slice("=", 1)
-			GameSettings.rules_preset = rules if Mechanics.PRESETS.has(rules) else "custom"
-			GameSettings.custom_rules = Array(rules.split(",")) if not Mechanics.PRESETS.has(rules) else []
+			GameSettings.mode = "classic" if rules == "classic" else "mythic"
+			GameSettings.mythic_rules = Array(Mechanics.available()) if rules == "mythic" 				else ([] if rules in ["classic", "gods"] else Array(rules.split(",")))
 		elif arg.begins_with("--map="):
 			GameSettings.ensure_loaded()
 			GameSettings.map_size = arg.get_slice("=", 1)
@@ -105,10 +105,11 @@ func _run() -> void:
 			war._show_players()
 			await get_tree().create_timer(0.6).timeout
 			_save(out, "game_players" + suffix)
-			war.add_child(GodOverlay.new(war.state.players[1].secondary))
-			await get_tree().create_timer(0.6).timeout
-			_save(out, "game_god" + suffix)
-			war.go_back()
+			if war.state.players[1].secondary != "":  # (a Classic war has no gods)
+				war.add_child(GodOverlay.new(war.state.players[1].secondary))
+				await get_tree().create_timer(0.6).timeout
+				_save(out, "game_god" + suffix)
+				war.go_back()
 			war.go_back()
 			await get_tree().create_timer(0.3).timeout
 	# A battle in progress and a later state of the war: play a few computer turns.

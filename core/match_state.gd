@@ -197,6 +197,19 @@ func has_rule(id: String) -> bool:
 	return rules.get(id, false)
 
 
+## Whether the players have gods (a Classic war of New War has none).
+func has_gods() -> bool:
+	for p in players:
+		if p.primary != "" or p.secondary != "":
+			return true
+	return false
+
+
+## Whether favour buys anything in this war (the gods' miracles, Temples, rites, forged dice).
+func uses_favour() -> bool:
+	return has_gods() or has_rule(Mechanics.SITES) or has_rule(Mechanics.RITES) or has_rule(Mechanics.FORGE)
+
+
 ## Can player `p` see territory `t` (its owner and dice)? Always without fog; with fog only their
 ## own territories and their neighbours, or everything while they hold the Oracle. A fallen player sees
 ## everything.

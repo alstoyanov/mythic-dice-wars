@@ -51,7 +51,7 @@ func _init() -> void:
 				"is_ai": true, "ai_level": rng.randi_range(0, 2)})
 		# Every fourth war with the mythic mechanics (docs/MECHANICS.md), fog on in half of those.
 		var mythic := i % 4 == 1
-		var war_rules := Mechanics.rules_for_preset("mythic") if mythic else {}
+		var war_rules := Mechanics.all_rules() if mythic else {}
 		if mythic:
 			mythic_wars += 1
 		var state := MatchState.create(realm, defs, rng, "milestone" if i % 2 == 0 else "start", true,
@@ -109,7 +109,7 @@ func _test_fog_blindness() -> bool:
 			defs.append({"name": "AI %d" % k, "pantheon": pan["id"], "primary": prim[k % prim.size()]["id"],
 				"secondary": sec[k % sec.size()]["id"], "is_ai": true, "ai_level": k % 3})
 		var state := MatchState.create(realm, defs, rng, "start", true, PackedInt32Array(),
-			Mechanics.rules_for_preset("mythic") if i % 2 == 0 else {}, true)
+			Mechanics.all_rules() if i % 2 == 0 else {}, true)
 		for turn in 40:
 			if state.winner() >= 0:
 				break

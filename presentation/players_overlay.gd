@@ -108,7 +108,8 @@ func _card(parent: Control, p: MatchState.PlayerState, width: float, leads: bool
 		_stat(stats, "reinforce", "+?" if hidden else "+%d" % state.reinforcement_preview(p.index), "Reinf. ",
 			"Reinforcements at the end of the turn")
 		_stat(stats, "reserve", "?" if hidden else str(p.reserve), "Res. ", "Reserve: dice waiting for room")
-		_stat(stats, "favour", str(p.favor), "Fav. ", "Favour: pays for miracles")
+		if state.uses_favour():
+			_stat(stats, "favour", str(p.favor), "Fav. ", "Favour: pays for miracles")
 		var mythic := PlayerPanel._mythic_text(state, p)  # the hero, rites, holy sites
 		if mythic[0] != "":
 			var line := _label(info, mythic[0], 13)
@@ -120,8 +121,10 @@ func _card(parent: Control, p: MatchState.PlayerState, width: float, leads: bool
 			var note := _label(info, "Head start +%d dice" % p.head_start, 13)
 			note.add_theme_color_override("font_color", accent)
 
-	_god(row, p.primary, true, 0)
-	_god(row, p.secondary, p.secondary_awake, p.conquests)
+	if p.primary != "":
+		_god(row, p.primary, true, 0)
+	if p.secondary != "":
+		_god(row, p.secondary, p.secondary_awake, p.conquests)
 
 
 ## A god's portrait with the name under it; tapped, the god's page. Asleep: darker, with the conquests left.

@@ -70,8 +70,9 @@ func _play_with() -> void:
 		GameSettings.primary = _god
 	else:
 		GameSettings.secondary = _god
-	GameSettings.save()
-	get_tree().change_scene_to_file("res://presentation/new_war.tscn")
+	GameSettings.mode = "mythic"  # gods are only in a Mythic war: on to New War's gods step
+	CampaignProgress.campaign = ""
+	WarSetup.go(get_tree(), 3)
 
 
 ## Shows a page at full size, then smaller until it fits (see _fit_page).

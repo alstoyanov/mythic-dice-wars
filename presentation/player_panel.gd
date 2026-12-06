@@ -186,6 +186,11 @@ func _build(state: MatchState) -> void:
 		row.reinforce = _stat(row.stats, "reinforce")
 		row.reserve = _stat(row.stats, "reserve")
 		row.favour = _stat(row.stats, "favour")
+		if not state.uses_favour():  # a Classic war: favour buys nothing
+			row.favour.visible = false
+			var icon := row.stats.get_child(row.favour.get_index() - 1) if row.favour.get_index() > 0 else null
+			if icon is TextureRect:
+				icon.visible = false
 		row.mythic = Label.new()
 		row.mythic.mouse_filter = Control.MOUSE_FILTER_PASS
 		row.mythic.add_theme_font_size_override("font_size", 12)
@@ -233,6 +238,9 @@ func _portrait() -> _Portrait:
 
 
 func _show_god(portrait: _Portrait, god_id: String, awake: bool, conquests: int) -> void:
+	portrait.holder.visible = god_id != ""  # a Classic war: no gods
+	if god_id == "":
+		return
 	var g := GodCatalog.god(god_id)
 	portrait.holder.set_meta("god", god_id)
 	portrait.pic.texture = _texture(god_id)

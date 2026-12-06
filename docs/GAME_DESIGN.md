@@ -473,7 +473,7 @@ The menus follow **Chasm of Knights**: everything is built in code with the shar
 ```
 Boot → Splash (key art + title, tap to skip)
   → Main Menu
-       ├─ New War ─► Pantheon & options ─► Choose your gods ─► War ─► Result ─► (New war | Main menu)
+       ├─ New War ─► Battlefield ─► Rules ─► (Mythic: Pantheon ─► Choose your gods) ─► War ─► Result ─► (New war | Main menu)
        ├─ Quick War ─────────────────────────────────────────► War   (last choices)
        ├─ Campaigns ─► Campaign (map + briefing) ─► Choose your gods ─► War ─► (Continue | Try again)
        ├─ Settings (sound, volume, battle speed, how long battle results stay, dice counts, full screen)
@@ -488,9 +488,9 @@ Boot → Splash (key art + title, tap to skip)
 |---|---|---|
 | **Splash** | The key art over the whole screen (the wide picture, or the tall one on a screen held upright), standing still; the title and subtitle fade in over the sky at the top, on a soft shadow. 3 s, or click to skip. Without the key art: the realm painting. | [POC] |
 | **Main menu** | Title, current pantheon and gods, New War, Quick War, Book of the Gods, icon row (Settings, Help, Credits, Quit). | [POC] |
-| **New War** | 7 pantheon tiles (die face + name, framed when chosen; picking one re-themes the screen; the tiles grow with the text), Players, Realm size, Board, Rivals, Secondary god timing, Turn order, Fog of war. On a wide screen the tiles stand beside the options (4, 3 or 2 to a row, whatever fits), so the panel fits a laptop window; on a narrow one above them (the panel scrolls). ◀ / ▶. | [POC] |
+| **New War** | Four steps, every choice a tile with a picture (no drop-down lists), each step fitted to the screen without scrolling (the tiles take the largest size that fits, in whichever arrangement fits best: two or three columns, or pairs of groups on a phone held upright; on a short screen the step's title gives way to the steps' bar). **1 Battlefield:** rivals (1 to 7, their dice), their skill (crossed swords), realm size and board (small drawn islands), turn order (stacks of dice), fog of war. **2 Rules:** Classic (dice and land, no gods, no favour: it starts the war) or Mythic (the key art), and Mythic's switches with pictures: the six mechanics and *Gods awake* (secondary gods awake from the start); pointing at one reads it. **3 Pantheon** (Mythic): nine realm paintings with their dice; picking one re-themes the screen. **4 Gods** (Mythic): the god cards. Back / Next, Next becoming Start on the last step. Quick War plays the last choices. Code: `new_war*.gd`, `god_select.gd`, `war_setup.gd`, `mini_realm.gd`, `war_picture.gd`. | [POC] |
 | **Choose your gods** | Two rows of god cards (portrait, epithet, boon, bane), the awakening note. ◀ / ▶ Start. | [POC] |
-| **Book of the Gods** | To help choose a pantheon (from the main menu, or the book button in New War). A tab per pantheon; the realm's name and a few words about it; its 3 primary and 3 secondary gods as portraits. The chosen god: a large portrait, name in the realm's title font, epithet and role, boon and bane as in a war, then their story and a "did you know?" (scrolls where the screen is short). Browsing a pantheon shows its realm's look; leaving puts the player's own pantheon back. **Play with <god>** takes that pantheon and god into New War. The stories come from Tile Shifter's legends: `python tools/import_lore.py` copies them into `core/god_lore.gd`. | [POC] |
+| **Book of the Gods** | To help choose a pantheon (from the main menu, or the book button in New War). A tab per pantheon; the realm's name and a few words about it; its 3 primary and 3 secondary gods as portraits. The chosen god: a large portrait, name in the realm's title font, epithet and role, boon and bane as in a war, then their story and a "did you know?" (scrolls where the screen is short). Browsing a pantheon shows its realm's look; leaving puts the player's own pantheon back. **Play with <god>** takes that pantheon and god into New War's Gods step (a Mythic war). The stories come from Tile Shifter's legends: `python tools/import_lore.py` copies them into `core/god_lore.gd`. | [POC] |
 | **Online account** | Sign in with Google through the browser, or email and password; the server address (for a local server). As in Chasm of Knights, without cloud saves. | [POC] |
 | **Online wars** (lobby) | The pantheon and gods for the next war; quick wars (ranked duel, ranked war of four) with a search screen; the open wars (*3 of 4 players*) and joining by code; *Open a war* (2–6 players, rated / friendly / long-running, realm, board, turn order, awakening, who can join) and its waiting room with the code; wars in progress to return to; Rankings (the website). Then the game screen plays the war (ONLINE.md). | [POC] |
 | **Campaigns** | The eight campaigns as cards (the two pantheons' dice, the title, the progress or a lock). [CAMPAIGNS.md](CAMPAIGNS.md) §6. | [POC] |
@@ -556,7 +556,7 @@ All strings go through `tr()` (as in Chasm of Knights). Planned first languages:
 
 | Mode | Description | Status |
 |---|---|---|
-| **Skirmish (New War)** | Free choice of pantheon, gods and options vs. 1–7 computer rivals. **Rules:** Classic, Mythic (every mythic mechanic) or Custom (any of them): holy sites, omens, heroes, rites, ages of the war and forged dice, and an Epic realm size; see [MECHANICS.md](MECHANICS.md). | [POC] |
+| **Skirmish (New War)** | Free choice of options vs. 1–7 computer rivals. **Rules:** Classic (the dice game alone, no gods) or Mythic (pantheon and gods, and any of the mythic mechanics): holy sites, omens, heroes, rites, ages of the war and forged dice, and an Epic realm size; see [MECHANICS.md](MECHANICS.md). | [POC] |
 | **Quick War** | One tap: last choices, new map. | [POC] |
 | **Hotseat** | 2–8 humans (and computers) on one device. A "pass the device" screen hides nothing (no fog), but it marks whose turn it is. | [MVP] |
 | **Daily Omen** | A seeded map + fixed gods per day, with a score (rounds to victory, territories lost). Shareable result line. | [MVP] |
@@ -673,7 +673,7 @@ Save = `{seed, options, player defs, actions: [["attack", from, to], ["miracle",
 - Target: 60 fps on a mid-range Android phone (Snapdragon 7-class), 30 fps floor on low-end phones, a web build under 40 MB.
 
 ### 13.4 Builds [POC]
-`export_presets.cfg` has **Windows Desktop** (`export/windows/Mythic Dice Wars.exe`, the .pck inside the .exe, ~190 MB) and **Android** (`export/android/Mythic Dice Wars.apk`, arm64, package `com.mytholore.mythicdicewars`, ~115 MB), set up like Mythos Academy's. Both take every resource plus `*.json` (the realms' `look.json` and the towers' `layout.json` are plain files, not resources) and leave out `tests/`, `tools/` and `docs/`. The Compatibility renderer everywhere.
+`export_presets.cfg` has **Windows Desktop** (`export/windows/Mythic Dice Wars.exe`, the .pck inside the .exe, ~190 MB) and **Android** (`export/android/Mythic Dice Wars.apk`, arm64, package `com.mytholore.mythicdicewars`, ~115 MB), set up like Mythos Academy's. Both take every resource plus `*.json` (the realms' `look.json` and the towers' `layout.json` are plain files, not resources) and leave out `tests/`, `tools/`, `docs/` and `build/` (the balance simulations' records). The Compatibility renderer everywhere.
 
 ```sh
 godot --headless --path . --export-release "Windows Desktop" "export/windows/Mythic Dice Wars.exe"
