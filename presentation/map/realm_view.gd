@@ -848,7 +848,7 @@ func _draw_stacks(ci: CanvasItem) -> void:
 		if not is_seen(t):
 			continue
 		var player := state.players[owners[t]]
-		var skin: String = GodCatalog.pantheon(player.pantheon)["dice"]
+		var skin := DiceArt.skin_of(state, player)
 		var full := not compact or t == hover or t == selected or t == arrow.x or t == arrow.y
 		var shown := dice[t] if full else 1
 		var tint := Color.WHITE.lerp(Looks.player_color(player.color_index), 0.18)

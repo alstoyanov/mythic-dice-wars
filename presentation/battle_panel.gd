@@ -16,7 +16,6 @@ const ARENA := Vector2(236.0, 224.0)
 const TOWER_H := 168.0
 const TRAY_W := 206.0
 const DIE_MAX := 52.0  ## a die in the tray when there are only a few (they shrink to fit up to ten)
-const FACE := 44.0  ## a die in the plain row (no tower art)
 const PLUS := Color(0.72, 1.0, 0.72)
 const MINUS := Color(1.0, 0.62, 0.58)
 const NOTE := Color(0.8, 0.88, 1.0)
@@ -88,7 +87,7 @@ func play(result: Dictionary, state: MatchState, speed: float) -> void:
 	var big := 1.0 if not tall else 0.8  # text size
 	for i in 2:
 		var player := state.players[sides[i][0]]
-		var skin: String = GodCatalog.pantheon(player.pantheon)["dice"]
+		var skin := DiceArt.skin_of(state, player)  # plain dice in a Classic war
 		skins.append(skin)
 		var half := halves[i]
 		var side := Control.new()
@@ -131,21 +130,16 @@ func play(result: Dictionary, state: MatchState, speed: float) -> void:
 		var needed := _breakdown_height(sides[i][5].size(), sides[i][3].size(), big)
 		fits.append(clampf(text_h / needed, BREAKDOWN_MIN, 1.0))
 		var avail := Vector2(half.size.x * 0.92, half.size.y - head.size.y - text_h)
-		var art := Looks.tower(player.pantheon)
+		var art := Looks.tower(player.pantheon) if state.has_gods() else {}  # a Classic war: no towers, a plain tray
 		var k := clampf(minf(avail.x / ARENA.x, avail.y / ARENA.y), 0.5, 3.2)
 		var arena := Control.new()
 		arena.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		side.add_child(arena)
 		var arena_size: Vector2
 		if art.is_empty():
-			arena_size = Vector2(avail.x, minf(avail.y, FACE * k * 2.4))
+			arena_size = ARENA * k
 			arena.position = Vector2((half.size.x - arena_size.x) / 2.0, head.size.y)
-			for n in sides[i][1].size():
-				var r := _die(FACE * k, skin)
-				arena.add_child(r)
-				var per_row := maxi(1, int(arena_size.x / (FACE * k * 1.1)))
-				r.position = Vector2((n % per_row) * FACE * k * 1.1, (n / per_row) * FACE * k * 1.1)
-				dice[i].append(r)
+			dice[i] = _build_plain_arena(arena, sides[i][1].size(), skin, k, Looks.player_color(player.color_index))
 		else:
 			arena_size = ARENA * k
 			arena.position = Vector2((half.size.x - arena_size.x) / 2.0, head.size.y)
@@ -534,6 +528,49 @@ func _build_arena(arena: Control, art: Dictionary, count: int, skin: String, k: 
 		r.modulate.a = 0.0
 		r.set_meta("goal", Vector2(x, y) - Vector2(side, side) / 2.0)
 		r.set_meta("hop", 26.0 * k)
+		out.append(r)
+	return out
+
+
+## A Classic war's arena at scale `k`, as large as a tower's: a plain tray with a rim in the player's colour,
+## the dice dropping into it from above in one row (up to four) or two. Returns the dice.
+func _build_plain_arena(arena: Control, count: int, skin: String, k: float, colour: Color) -> Array:
+	var area := ARENA * k
+	arena.custom_minimum_size = area
+	arena.size = area
+	var tray := Panel.new()
+	tray.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.1, 0.09, 0.08, 0.9)
+	box.border_color = colour.darkened(0.2)
+	box.set_border_width_all(maxi(2, roundi(3.0 * k)))
+	box.set_corner_radius_all(roundi(14.0 * k))
+	box.shadow_color = Color(0, 0, 0, 0.5)
+	box.shadow_size = roundi(8.0 * k)
+	tray.add_theme_stylebox_override("panel", box)
+	var tray_rect := Rect2(area.x * 0.04, area.y * 0.3, area.x * 0.92, area.y * 0.66)
+	tray.position = tray_rect.position
+	tray.size = tray_rect.size
+	arena.add_child(tray)
+	var rows := 1 if count <= 4 else 2
+	var per_row := ceili(count / float(rows))
+	var side := minf(DIE_MAX * k * 1.2, minf(tray_rect.size.x / (per_row * 1.18 + 0.2), tray_rect.size.y / (rows * 1.18 + 0.2)))
+	var gap := side * 0.18
+	var out: Array = []
+	for i in count:
+		var row := i / per_row
+		var in_row := mini(per_row, count - row * per_row)
+		var width := in_row * side + (in_row - 1) * gap
+		var height := rows * side + (rows - 1) * gap
+		var goal := tray_rect.position + Vector2((tray_rect.size.x - width) / 2.0 + (i - row * per_row) * (side + gap),
+			(tray_rect.size.y - height) / 2.0 + row * (side + gap))
+		var r := _die(side, skin)
+		arena.add_child(r)
+		r.position = Vector2((area.x - side) / 2.0, 0.0)
+		r.scale = Vector2(0.4, 0.4)
+		r.modulate.a = 0.0
+		r.set_meta("goal", goal)
+		r.set_meta("hop", 30.0 * k)
 		out.append(r)
 	return out
 

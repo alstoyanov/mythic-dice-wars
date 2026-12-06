@@ -9,15 +9,70 @@ const HEIGHT := 0.62  ## the cube's vertical edge, as a fraction of its width
 
 static var _faces: Dictionary = {}  ## skin -> Array[Texture2D] (index 0 = value 1)
 
+## The plain dice of a Classic war (no gods): drawn in code, one skin per player colour (classic_skin).
+const CLASSIC := "classic:"
+
+
+static func classic_skin(color_index: int) -> String:
+	return CLASSIC + str(color_index)
+
+
+## The dice a player rolls in `state`: plain dice in their colour in a Classic war, else their pantheon's.
+static func skin_of(state: MatchState, player: MatchState.PlayerState) -> String:
+	if not state.has_gods():
+		return classic_skin(player.color_index)
+	return GodCatalog.pantheon(player.pantheon)["dice"]
+
 
 static func faces(skin: String) -> Array:
 	if not _faces.has(skin):
 		var list: Array = []
 		for v in range(1, 7):
+			if skin.begins_with(CLASSIC):
+				list.append(ImageTexture.create_from_image(_classic_face(int(skin.substr(CLASSIC.length())), v)))
+				continue
 			var path := GodCatalog.dice_face_path(skin, v)
 			list.append(load(path) if ResourceLoader.exists(path) else null)
 		_faces[skin] = list
 	return _faces[skin]
+
+
+## A plain die's face: a rounded square in the player's colour, lit from the top, with a dark rim and
+## white pips. Drawn at twice the size and scaled down, for smooth edges.
+static func _classic_face(color_index: int, value: int) -> Image:
+	const N := 256
+	const RADIUS := 44.0
+	const RIM := 9.0
+	var base := Looks.player_color(color_index)
+	var rim := base.darkened(0.55)
+	var img := Image.create(N, N, false, Image.FORMAT_RGBA8)
+	var pips: Array = {1: [[0.5, 0.5]], 2: [[0.28, 0.28], [0.72, 0.72]], 3: [[0.27, 0.27], [0.5, 0.5], [0.73, 0.73]],
+		4: [[0.28, 0.28], [0.72, 0.28], [0.28, 0.72], [0.72, 0.72]],
+		5: [[0.27, 0.27], [0.73, 0.27], [0.5, 0.5], [0.27, 0.73], [0.73, 0.73]],
+		6: [[0.29, 0.25], [0.71, 0.25], [0.29, 0.5], [0.71, 0.5], [0.29, 0.75], [0.71, 0.75]]}[value]
+	var pip_r := N * (0.1 if value == 1 else 0.085)
+	for y in N:
+		for x in N:
+			# Distance inside the rounded square (negative outside).
+			var dx := maxf(absf(x + 0.5 - N / 2.0) - (N / 2.0 - RADIUS), 0.0)
+			var dy := maxf(absf(y + 0.5 - N / 2.0) - (N / 2.0 - RADIUS), 0.0)
+			var inside := RADIUS - sqrt(dx * dx + dy * dy)
+			if inside <= 0.0:
+				continue
+			var light := 1.12 - 0.3 * (float(y) / N) - 0.08 * (float(x) / N)
+			var c := Color(base.r * light, base.g * light, base.b * light)
+			if inside < RIM:
+				c = rim.lerp(c, clampf((inside - RIM + 2.0) / 2.0, 0.0, 1.0))
+			for p: Array in pips:
+				var d := Vector2(x + 0.5 - p[0] * N, y + 0.5 - p[1] * N).length()
+				if d < pip_r + 3.0:
+					var pip := Color(0.97, 0.96, 0.92) if d < pip_r - 2.0 else rim
+					c = c.lerp(pip, clampf(pip_r + 3.0 - d, 0.0, 1.0))
+			c.a = clampf(inside, 0.0, 1.0)
+			img.set_pixel(x, y, c)
+	img.resize(N / 2, N / 2, Image.INTERPOLATE_LANCZOS)
+	img.generate_mipmaps()
+	return img
 
 
 static func face(skin: String, value: int) -> Texture2D:
@@ -91,6 +146,8 @@ static func atlas() -> Texture2D:
 	for p in GodCatalog.PANTHEONS:
 		if not skins.has(p["dice"]):
 			skins.append(p["dice"])
+	for i in Looks.PLAYER_COLORS.size():  # the plain dice of a Classic war
+		skins.append(classic_skin(i))
 	var heroes: Array[String] = []
 	for p in GodCatalog.PANTHEONS:
 		heroes.append(p["id"])
