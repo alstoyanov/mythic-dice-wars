@@ -111,6 +111,7 @@ static func group(heading_text: String) -> VBoxContainer:
 	heading.text = TranslationServer.translate(heading_text)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	heading.add_theme_color_override("font_color", UiTheme.current_palette()["accent"])
+	heading.set_meta("accent", true)  # recoloured by Ui.retheme
 	box.add_child(heading)
 	box.set_meta("heading", heading)
 	var rows := VBoxContainer.new()
@@ -239,7 +240,8 @@ static func note(col: Control, lines: int = 2) -> Label:
 static func size_note(l: Label, s: float, width: float, lines: int = 2) -> void:
 	var fs := clampi(roundi(15.0 * s), 12, 18)
 	l.add_theme_font_size_override("font_size", fs)
-	l.custom_minimum_size = Vector2(width, ceilf(l.get_theme_font("font").get_height(fs) * lines + 2.0))
+	var gap := l.get_theme_constant("line_spacing") * (lines - 1)  # a wrapped note is as tall as one that fits on a line
+	l.custom_minimum_size = Vector2(width, ceilf(l.get_theme_font("font").get_height(fs) * lines + gap + 2.0))
 
 
 ## Fits a step to the screen: for each layout in `layouts`, the largest scale (up to `most`) at which

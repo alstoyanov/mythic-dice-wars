@@ -488,7 +488,7 @@ Boot → Splash (key art + title, tap to skip)
 |---|---|---|
 | **Splash** | The key art over the whole screen (the wide picture, or the tall one on a screen held upright), standing still; the title and subtitle fade in over the sky at the top, on a soft shadow. 3 s, or click to skip. Without the key art: the realm painting. | [POC] |
 | **Main menu** | Title and the current pantheon and gods. **Campaigns** as a wide banner (the current campaign's painting, its name and the next battle); under it the three kinds of war side by side as cards with icons: **New War**, **Quick War** (with a line saying what the last choices are), **Online War**. A row of small round buttons: Settings, Book of the Gods, How to play, Credits, Quit. Fitted to the screen like New War. The cards' icons are still to be painted ([art_prompts/17](art_prompts/17_main_menu.md)); HUD icons and a drawn globe stand in until then. | [POC] |
-| **New War** | Four steps, every choice a tile with a picture (no drop-down lists), each step fitted to the screen without scrolling (the tiles take the largest size that fits, in whichever arrangement fits best: two or three columns, or pairs of groups on a phone held upright; on a short screen the step's title gives way to the steps' bar). **1 Battlefield:** rivals (1 to 7, their dice), their skill (crossed swords), realm size and board (small drawn islands), turn order (stacks of dice), fog of war. **2 Rules:** Classic (dice and land, no gods, no favour, plain dice in the players' colours and no towers: it starts the war) or Mythic (the key art), and Mythic's switches with pictures: the six mechanics and *Gods awake* (secondary gods awake from the start); pointing at one reads it. **3 Pantheon** (Mythic): nine realm paintings with their dice; picking one re-themes the screen. **4 Gods** (Mythic): the god cards. Back / Next, Next becoming Start on the last step. Quick War plays the last choices. Code: `new_war*.gd`, `god_select.gd`, `war_setup.gd`, `mini_realm.gd`, `war_picture.gd`. | [POC] |
+| **New War** | Four steps (two in a Classic war), every choice a tile with a picture (no drop-down lists), each step fitted to the screen without scrolling (the tiles take the largest size that fits, in whichever arrangement fits best: two or three columns, or pairs of groups on a phone held upright; on a short screen the step's title gives way to the steps' bar). **1 Battlefield:** rivals (1 to 7, their dice), their skill (crossed swords), realm size and board (small drawn islands), turn order (stacks of dice), fog of war. **2 Rules:** Classic (dice and land, no gods, no favour, plain dice in the players' colours and no towers: it starts the war) or Mythic (the key art), and Mythic's switches with pictures: the six mechanics and *Gods awake* (secondary gods awake from the start); pointing at one reads it. In a Classic war the switches give way to the **Theme**: nine tiles, each a realm's border, since its borders, colours and music are all a Classic war shows of a realm (the rivals come from the other pantheons); picking one re-themes the screen and plays its war track. **3 Pantheon** (Mythic): nine realm paintings with their dice; picking one re-themes the screen and plays its realm's war track, which goes on through the Gods step into the war. **4 Gods** (Mythic): the god cards. Back / Next, Next becoming Start on the last step. Quick War plays the last choices. Code: `new_war*.gd`, `god_select.gd`, `war_setup.gd`, `mini_realm.gd`, `war_picture.gd`. | [POC] |
 | **Choose your gods** | Two rows of god cards (portrait, epithet, boon, bane), the awakening note. ◀ / ▶ Start. | [POC] |
 | **How to play** | Short pages, each a looping animation drawn in code (`HelpStage`) and a line or two, in three chapters picked by tabs: **The war** (the goal, attacking, the roll, winning and losing, reinforcements, turn order, fog of war, the map), **Mythic** (gods and favour, then one page per mythic rule with its pictures as a slideshow, and Epic realms) and **Online** (online wars, ranking points). Arrows, dots, a swipe or the arrow keys turn the pages; nothing scrolls. Fitted to the screen like New War: on a short screen the words sit beside the picture. The gods' own powers are not repeated: the gods' page opens the Book of the Gods. Code: `help.gd`, `help_stage.gd`. | [POC] |
 | **Book of the Gods** | To help choose a pantheon (the book button in the main menu's round buttons, or in New War's Pantheon step). A tab per pantheon; the realm's name and a few words about it; its 3 primary and 3 secondary gods as portraits. The chosen god: a large portrait, name in the realm's title font, epithet and role, boon and bane as in a war, then their story and a "did you know?" (scrolls where the screen is short). Browsing a pantheon shows its realm's look; leaving puts the player's own pantheon back. **Play with <god>** takes that pantheon and god into New War's Gods step (a Mythic war). The stories come from Tile Shifter's legends: `python tools/import_lore.py` copies them into `core/god_lore.gd`. | [POC] |
@@ -501,7 +501,7 @@ Boot → Splash (key art + title, tap to skip)
 | **Pause [MVP]** | Resume, Rules, Settings, Concede, Save & quit. | — |
 
 ### 9.3 The war screen
-**Landscape (desktop, tablet, phone held sideways):**
+**Landscape (desktop, tablet; a phone is held upright: the game is portrait-only there):**
 ```
 ┌────────────────────────────── status bar ───────────────────────────────┐
 │  "Attack a highlighted neighbour…"     Your gods: Zeus — Thunderbolt · … │
@@ -518,14 +518,14 @@ Boot → Splash (key art + title, tap to skip)
 │        [Thunderbolt (2 / 3 favour)]  [Re-centre]  [Leave]  [End turn +5] │
 └──────────────────────────────────────────────────────────────────────────┘
 ```
-**Portrait (phone held upright):** the status bar at the top, the map in the middle (a taller island is generated), and the buttons at the bottom within thumb reach. The player list is hidden below 700 px width in the POC. **[MVP]** shows it as a horizontal strip of pills (colour, dice count, crown on the leader) under the status bar, which opens a sheet on tap.
+**Portrait (phone held upright):** the status bar at the top, the map in the middle (a taller island is generated), and the buttons at the bottom within thumb reach. On a narrow screen the status bar keeps to a few words: whose turn it is, the attacks left, the odds, what just happened; no instructions, no head-start note, no gods' powers (the gods line is hidden; the gods' buttons are there). The player list is hidden below 700 px width in the POC. **[MVP]** shows it as a horizontal strip of pills (colour, dice count, crown on the leader) under the status bar, which opens a sheet on tap.
 
 **Interaction**
 | Action | Mouse | Touch |
 |---|---|---|
 | Choose attacker | click own territory (≥ 2 dice) | tap |
-| Attack | click a highlighted neighbour | tap |
-| Odds preview | hover target | long-press target [MVP] |
+| Attack | click a highlighted neighbour | tap it a second time |
+| Odds preview | hover target | tap target once (its arrow shows; "5 against 3: 91% to win. Tap again to attack.") |
 | Cancel | right-click, click empty sky, click the attacker again | tap the attacker again / sky |
 | Zoom | wheel / trackpad pinch | pinch |
 | Pan | drag (when zoomed) | drag |
@@ -552,7 +552,7 @@ Ten languages, the same as Chasm of Knights': English, Spanish, German, French, 
 
 ## 10. Audio
 
-- **Music [MVP]:** one menu theme for every menu screen (belonging to no single realm, like the key art), one war track per pantheon (played in its realm's wars; a realm without one plays the menu theme), and short victory and defeat stings. The `Music` autoload follows the screens and crossfades from one track to the next (1.5 s), and from a track's end back to its start (4 s). Settings has a Music switch and volume beside the sound effects'. The tracks are levelled and compressed by `tools/encode_music.py` (Vorbis, about 50 kbit/s: under 1 MB a track). For now: the menu theme and the Greek war track.
+- **Music [MVP]:** one menu theme for every menu screen (belonging to no single realm, like the key art), one war track per pantheon (played in its realm's wars; a realm without one plays the menu theme), and short victory and defeat stings. The `Music` autoload follows the screens (a screen can name its own track: New War's Pantheon and Gods steps, and its Rules step in a Classic war, play the chosen realm's war track) and crossfades from one track to the next (1.5 s), and from a track's end back to its start (4 s). Settings has a Music switch and volume beside the sound effects'. The tracks are levelled and compressed by `tools/encode_music.py` (Vorbis, about 50 kbit/s: under 1 MB a track). Done: the menu theme and the nine war tracks (about 8 MB together); the victory and defeat stings are still to come.
 - **SFX:** dice rattle (wood/stone/clay per skin), dice landing in the tray, conquest (stone crunch + horn), repelled (shield clang), reinforcement (soft drops), miracle per kind (thunder, choir swell, temple bell), awakening (deep gong + the god's leitmotif), UI ticks. The POC reuses Chasm of Knights' Kenney UI sounds and placeholder hits.
 - **Voice [LATER]:** one awakening line per god ("The war god wakes!"), short and language-neutral (a shout or chant).
 - Prompts for all of these are in [art_prompts/07_music.md](art_prompts/07_music.md) and [art_prompts/08_sound_effects.md](art_prompts/08_sound_effects.md).
@@ -710,7 +710,7 @@ A release APK for a store needs a release keystore (Project > Export > Android >
 - Responsive: landscape and portrait (checked at 1280 × 800 and 540 × 960).
 
 ### 14.2 What is not (yet)
-Hotseat, saves, a pause menu, music for most realms, translated campaign stories, colour-blind emblems, exports. The player list is hidden on a phone held upright.
+Hotseat, saves, a pause menu, victory and defeat stings, colour-blind emblems, exports. The player list is hidden on a phone held upright.
 
 ### 14.3 Running it
 ```sh

@@ -1,7 +1,8 @@
 extends Node
 ## Autoload "Music": the background music on a "Music" bus, with the player's on/off and volume settings.
 ## It follows the screens by itself: a war plays its realm's war track (`<pantheon>_war.ogg`), every other
-## screen the menu theme (`menu.ogg`). A realm without its own track yet plays the menu theme.
+## screen the menu theme (`menu.ogg`), unless the screen names its own track with a `music_track()` method
+## (New War's realm step plays the chosen realm's war track). A realm without its own track plays the menu theme.
 ## The tracks are made by tools/encode_music.py (docs/art_prompts/07_music.md).
 
 const DIR := "res://assets/audio/music/"
@@ -70,7 +71,10 @@ func _on_scene_changed() -> void:
 	var scene := get_tree().current_scene
 	if scene == null:
 		return
-	play(Looks.current_id() + "_war" if scene.scene_file_path == WAR_SCENE else MENU)
+	if scene.has_method("music_track"):
+		play(scene.music_track())
+	else:
+		play(Looks.current_id() + "_war" if scene.scene_file_path == WAR_SCENE else MENU)
 
 
 ## Near a track's end it starts again from the beginning, the end and the start overlapping.

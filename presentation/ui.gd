@@ -26,6 +26,13 @@ static func setup_screen(root: Control, animated: bool = true) -> MenuBackdrop:
 static func retheme(root: Control, backdrop: MenuBackdrop) -> void:
 	root.theme = UiTheme.current()
 	backdrop.set_look(UiTheme.current_palette(), UiTheme.current_ui())
+	# What took the accent colour when it was made: the chosen tiles' frames, and labels marked "accent".
+	var accent: Color = UiTheme.current_palette()["accent"]
+	for n in root.find_children("*", "", true, false):  # every node, owned or not
+		if n.has_meta("choice_box"):
+			(n.get_meta("choice_box") as StyleBoxFlat).border_color = accent.lightened(0.2)
+		elif n.has_meta("accent") and n is Control:
+			(n as Control).add_theme_color_override("font_color", accent)
 
 
 ## Adds a centered framed panel with a vertical column to `parent` and returns the column.
@@ -224,6 +231,7 @@ static func mark_choice(b: Button) -> void:
 	box.expand_margin_top = 2
 	box.expand_margin_bottom = 2
 	frame.add_theme_stylebox_override("panel", box)
+	frame.set_meta("choice_box", box)  # recoloured by retheme
 	b.add_child(frame)
 	var show := func(on: bool) -> void:
 		frame.visible = on

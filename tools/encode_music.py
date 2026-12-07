@@ -4,7 +4,7 @@
 
 Each WAV is named like `dice_wars_<name>_v<N>.wav` (the prefix and the version are optional); the newest
 version of a name wins. `menu`, `victory` and `defeat` keep their names; any other name is a pantheon and
-becomes `<pantheon>_war.ogg` (docs/art_prompts/07_music.md).
+becomes `<pantheon>_war.ogg` (docs/art_prompts/07_music.md); ALIASES maps other spellings to the pantheons' ids.
 
 Background music does not need much: the tracks are levelled to -20 LUFS (under the sound effects),
 resampled to 32 kHz (nothing is lost below 16 kHz) and encoded as Vorbis quality 0 (about 50 kbit/s),
@@ -19,12 +19,14 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets" / "audio" / "music"
 KEEP_NAMES = {"menu", "victory", "defeat"}
+ALIASES = {"china": "chinese", "india": "indian", "messopotamian": "mesopotamian", "mesopotamia": "mesopotamian",
+           "polynesia": "polynesian", "egypt": "egyptian", "maya": "mayan", "greece": "greek"}
 FADE_OUT = 3.0  # seconds
 
 
 def target_name(stem: str) -> tuple[str, int]:
     m = re.fullmatch(r"(?:dice_wars_)?(.+?)(?:_v(\d+))?", stem)
-    name, version = m.group(1), int(m.group(2) or 0)
+    name, version = ALIASES.get(m.group(1), m.group(1)), int(m.group(2) or 0)
     return (name if name in KEEP_NAMES or name.endswith("_war") else name + "_war"), version
 
 

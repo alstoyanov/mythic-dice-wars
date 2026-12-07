@@ -48,6 +48,7 @@ var _forging := ""  ## the forged die being placed ("bronze", "fury"), "" when n
 var _marching := false  ## the hero's march being aimed
 var _building := false  ## the sacred ground to build on being chosen
 var _gods_text := ""  ## the gods line without what changes during the war (the Oracle's sight)
+var _armed := -1  ## on a touch screen: the target tapped once, its odds shown; a second tap attacks it
 var _build_button: ActionButton
 var _rites_button: ActionButton
 var _forge_button: ActionButton
@@ -217,6 +218,7 @@ func _build_ui() -> void:
 	else:
 		_gods_text = tr("Classic war: dice and land, no gods")
 	_gods_line.text = _gods_text
+	Ui.on_resize(_gods_line, func() -> void: _gods_line.visible = not _brief())  # a phone: the buttons show the gods
 
 	# The buttons, as pictures in groups: the miracles; building, the rites, the forge and the hero; the views; then
 	# End turn. Leave is in the top bar's left corner, the age and the omen in its right one.
@@ -290,10 +292,23 @@ func _begin_turn() -> void:
 	if p.is_ai:
 		_run_ai_turn()
 	else:
-		var left := state.attacks_left(human)
-		_say(_head_start_note() + tr("Your turn. Choose one of your territories with 2 or more dice, then a neighbour to attack.")
-			+ (" " + tr("(%d attacks this turn.)") % left if left >= 0 else ""))
+		_say_turn_start()
 		_offer_tips()
+
+
+## The start of the player's turn: on a phone just that (and the attacks left), else with how to attack.
+func _say_turn_start() -> void:
+	if _brief():
+		_say(_turn_hint())
+		return
+	var left := state.attacks_left(human)
+	_say(_head_start_note() + tr("Your turn. Choose one of your territories with 2 or more dice, then a neighbour to attack.")
+		+ (" " + tr("(%d attacks this turn.)") % left if left >= 0 else ""))
+
+
+## A phone held upright: the line over the map keeps to a few words, without instructions or the gods' powers.
+func _brief() -> bool:
+	return Ui.is_narrow()
 
 
 ## On the player's first turn: where they stand in the turn order and the head start that makes up for it.
@@ -373,7 +388,7 @@ func _show_battle(result: Dictionary, speed: float, seen: bool) -> void:
 		if hold != GameSettings.WAIT and not involves_player:
 			hold /= speed  # battles between rivals follow the animation speed
 		if hold == GameSettings.WAIT and involves_player:
-			_say(tr("Press Continue (or click anywhere, Enter or Space)."))
+			_say(tr("Tap to continue.") if AppWindow.is_mobile() else tr("Press Continue (or click anywhere, Enter or Space)."))
 		elif hold == GameSettings.WAIT:
 			hold = GameSettings.HOLDS[0] / speed  # no waiting on battles between rivals
 		await _battle.hold(hold)
@@ -435,7 +450,8 @@ func _show_events(events: Array, seen: bool, at: int, speed: float) -> void:
 					_view.play_fx("dust", at, 1.0, 70.0, 12.0)
 					_view.float_text(at, tr("%s razed") % HolySites.site_name(e["kind"], state.look), Color(1.0, 0.75, 0.5), 1.6)
 				if int(e["from_player"]) == human:
-					_say(tr("%s razed %s. Win the land back to build it again.") % [who.name, HolySites.site_name(e["kind"], state.look)])
+					_say((tr("%s razed %s.") if _brief() else tr("%s razed %s. Win the land back to build it again.")) % [who.name,
+						HolySites.site_name(e["kind"], state.look)])
 
 
 ## "its holder sees the whole map" -> "Its holder sees the whole map."
@@ -470,7 +486,10 @@ func _show_cast(r: Dictionary, caster: int, speed: float) -> void:
 	if str(r["god"]).begins_with(Rites.MIRACLE_PREFIX):
 		_say(tr("%s invokes the rite %s.") % [state.players[caster].name, _miracle_label(r["god"])])
 	else:
-		_say(tr("%s calls on %s: %s.") % [state.players[caster].name, tr(g["name"]), tr(g["boon_name"])])
+		if _brief():
+			_say(tr("%s calls on %s.") % [state.players[caster].name, tr(g["name"])])
+		else:
+			_say(tr("%s calls on %s: %s.") % [state.players[caster].name, tr(g["name"]), tr(g["boon_name"])])
 	_update_hud()
 	await get_tree().create_timer(0.8 / speed).timeout
 
@@ -485,7 +504,10 @@ func _show_rite(r: Dictionary, speed: float) -> void:
 	var p := state.players[r["player"]]
 	var rite := Rites.rite(r["rite"])
 	Sound.play("miracle")
-	_say(tr("%s performs a rite: %s (%s).") % [p.name, tr(rite["name"]), tr(rite["text"])])
+	if _brief():
+		_say(tr("%s performs a rite: %s.") % [p.name, tr(rite["name"])])
+	else:
+		_say(tr("%s performs a rite: %s (%s).") % [p.name, tr(rite["name"]), tr(rite["text"])])
 	_update_hud()
 	if r.get("awakened", false):
 		await _show_banner(tr("%s awakens for %s!") % [tr(GodCatalog.god(p.secondary)["name"]), p.name], speed)
@@ -571,7 +593,7 @@ func _show_end_turn(r: Dictionary, speed: float) -> void:
 						if _view.is_seen(t):
 							_view.float_text(t, "+%d" % e["poured"][p][t], Color(0.75, 1.0, 0.7), 1.0)
 				_view.refresh()
-				_say("%s: %s." % [Ages.age_name(e["age"], state.look), tr(Ages.RULES[e["age"]])])
+				_say(Ages.age_name(e["age"], state.look) if _brief() else "%s: %s." % [Ages.age_name(e["age"], state.look), tr(Ages.RULES[e["age"]])])
 				_update_hud()
 				await _show_banner(Ages.age_name(e["age"], state.look), speed, 2.4, _age_art(int(e["age"]) + 1),
 					tr("A new age for everyone: %s") % tr(Ages.RULES[e["age"]]))
@@ -656,10 +678,10 @@ func _campaign_end(won: bool) -> void:
 		Sound.play_later("lose", 0.4)
 		_end.play_lose(tr("Defeat"), tr(b["name"]))
 		if state.decided_winner >= 0 and not state.players[human].eliminated:
-			_say(tr("%s crowned %s. The board stays the same; the lands and dice are dealt again.") % [
+			_say((tr("%s crowned %s.") if _brief() else tr("%s crowned %s. The board stays the same; the lands and dice are dealt again.")) % [
 				Ages.end_name(state.look), state.players[state.decided_winner].name])
 		else:
-			_say(tr("Your last territory has fallen. The board stays the same; the lands and dice are dealt again."))
+			_say(tr("Your last territory has fallen.") if _brief() else tr("Your last territory has fallen. The board stays the same; the lands and dice are dealt again."))
 		_layout.add_button(tr("Try again"), func() -> void: get_tree().change_scene_to_file("res://presentation/game_screen.tscn"))
 		_layout.add_button(tr("Campaign"), _to_campaign)
 
@@ -733,6 +755,8 @@ func _on_territory_clicked(t: int) -> void:
 	if t < 0:
 		_cancel()
 		return
+	if t != _armed:
+		_disarm()  # a tap elsewhere: the target tapped once is forgotten
 	var sel := _view.selected
 	if state.owners[t] == human:
 		if t == sel:
@@ -746,12 +770,19 @@ func _on_territory_clicked(t: int) -> void:
 			_select(t)
 		return
 	if sel < 0:
-		_say(tr("First choose one of your territories to attack from."))
+		_say(tr("Choose your territory first.") if _brief() else tr("First choose one of your territories to attack from."))
 		return
 	var reason := state.attack_block_reason(sel, t)
 	if reason != "":
 		_say(reason)
 		return
+	if AppWindow.is_mobile() and _armed != t:  # a touch screen has no hover: the first tap shows the odds
+		_armed = t
+		_view.arrow = Vector2i(sel, t)
+		_view.queue_redraw()
+		_say(_odds_text(sel, t) + " " + tr("Tap again to attack."))
+		return
+	_armed = -1
 	if online != null:  # the server fights the battle; it comes back as an announced action
 		_view.arrow = Vector2i(sel, t)
 		_view.targets.clear()
@@ -779,7 +810,7 @@ func _why_not_from(t: int) -> String:
 func _turn_hint() -> String:
 	var left := state.attacks_left(human)
 	if left == 0:
-		return tr("%s: no attacks left this turn. End your turn.") % state._limit_name(human)
+		return tr("No attacks left.") if _brief() else tr("%s: no attacks left this turn. End your turn.") % state._limit_name(human)
 	var can_any := false
 	for t in state.territories_of(human):
 		if state.can_attack_from(t):
@@ -787,6 +818,8 @@ func _turn_hint() -> String:
 			break
 	if not can_any:
 		return tr("No attack is possible now. End your turn.")
+	if _brief():
+		return tr("Your turn.") + (" " + tr("%d attacks left.") % left if left > 0 else "")
 	if left > 0:
 		return tr("Attack again (%d left this turn), or end your turn.") % left
 	return tr("Attack again, or end your turn.")
@@ -794,6 +827,7 @@ func _turn_hint() -> String:
 
 func _select(t: int) -> void:
 	Sound.play("select")
+	_disarm()
 	_view.selected = t
 	_view.targets.clear()
 	for nb in state.targets_from(t):
@@ -802,6 +836,10 @@ func _select(t: int) -> void:
 	_view.target_color = Color(1.0, 0.5, 0.35)
 	_view.queue_redraw()
 	_show_card(t)
+	if _brief():
+		_say(_turn_hint())
+		_update_hud()
+		return
 	var left := state.attacks_left(human)
 	_say(tr("Attack a highlighted neighbour (or choose another territory).")
 		+ (" " + tr("%d attacks left this turn.") % left if left >= 0 else "") + (" " + _build_hint(t) if _build_hint(t) != "" else ""))
@@ -859,6 +897,7 @@ func _build(t: int) -> void:
 func _cancel() -> void:
 	if _view == null:
 		return
+	_disarm()
 	_view.selected = -1
 	_view.targets.clear()
 	_miracle = ""
@@ -875,24 +914,39 @@ func _on_hovered(t: int) -> void:
 	if not _human_turn() or t < 0:
 		return
 	if not _view.is_seen(t):
-		_say(tr("Hidden by the fog of war: you see only your own land and its neighbours."))
+		_say(tr("Hidden by the fog of war.") if _brief() else tr("Hidden by the fog of war: you see only your own land and its neighbours."))
 		return
-	if _view.selected < 0 or _miracle != "" or _forging != "" or _marching or _building:
-		return
+	if _view.selected < 0 or _miracle != "" or _forging != "" or _marching or _building or AppWindow.is_mobile():
+		return  # a touch screen: a tap shows the odds (see _on_territory_clicked)
 	if _view.targets.has(t):
-		var chance := DiceOdds.attack_chance(state, _view.selected, t)
-		var percent := ">99%" if chance > 0.995 else ("<1%" if chance < 0.005 else "%d%%" % roundi(chance * 100.0))
-		var text := tr("%d dice against %d — %s chance to win.") % [state.dice[_view.selected], state.dice[t], percent]
-		# What the gods add to this fight, both sides.
-		var mods := state.attack_modifiers(_view.selected, t)
-		var parts: Array[String] = []
-		for m in mods["attack"]:
-			parts.append(tr("you %+d %s") % [m[1], m[0]])
-		for m in mods["defense"]:
-			parts.append(tr("they %+d %s") % [m[1], m[0]])
-		if not parts.is_empty():
-			text += "  (" + "; ".join(parts) + ")"
-		_say(text)
+		_say(_odds_text(_view.selected, t))
+
+
+## The odds of an attack from `from` on `to`: the dice and the chance to win; and, but on a phone, what the
+## gods add to the fight, both sides.
+func _odds_text(from: int, to: int) -> String:
+	var chance := DiceOdds.attack_chance(state, from, to)
+	var percent := ">99%" if chance > 0.995 else ("<1%" if chance < 0.005 else "%d%%" % roundi(chance * 100.0))
+	if _brief():
+		return tr("%d against %d: %s to win.") % [state.dice[from], state.dice[to], percent]
+	var text := tr("%d dice against %d — %s chance to win.") % [state.dice[from], state.dice[to], percent]
+	var mods := state.attack_modifiers(from, to)
+	var parts: Array[String] = []
+	for m in mods["attack"]:
+		parts.append(tr("you %+d %s") % [m[1], m[0]])
+	for m in mods["defense"]:
+		parts.append(tr("they %+d %s") % [m[1], m[0]])
+	if not parts.is_empty():
+		text += "  (" + "; ".join(parts) + ")"
+	return text
+
+
+## Forgets a target tapped once (and its arrow).
+func _disarm() -> void:
+	if _armed >= 0:
+		_armed = -1
+		_view.arrow = Vector2i(-1, -1)
+		_view.queue_redraw()
 
 
 ## The card of what stands on territory `t` (hovered; or else the selected one).
@@ -1354,11 +1408,9 @@ func _online_prompt() -> void:
 	if _over or state == null:
 		return
 	if state.players[human].eliminated:
-		_say(tr("Your pantheon has fallen. You can watch the war to its end, or leave."))
+		_say(tr("Your pantheon has fallen.") if _brief() else tr("Your pantheon has fallen. You can watch the war to its end, or leave."))
 	elif online.can_act():
-		var left := state.attacks_left(human)
-		_say(_head_start_note() + tr("Your turn. Choose one of your territories with 2 or more dice, then a neighbour to attack.")
-			+ (" " + tr("(%d attacks this turn.)") % left if left >= 0 else ""))
+		_say_turn_start()
 	else:
 		_say("%s is moving…" % state.players[state.current].name)
 

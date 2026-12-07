@@ -23,6 +23,11 @@ func _ready() -> void:
 
 
 ## (Re)builds the screen for its shape, when that changed (a phone turned).
+## The war's track, as on the step before (Music asks for it): it goes on into the war.
+func music_track() -> String:
+	return Looks.current_id() + "_war"
+
+
 func _build() -> void:
 	var layout := "cards" if not Ui.is_compact() else ("sideways" if Ui.is_sideways() else "upright")
 	var key := layout if layout == "cards" else "%s %d" % [layout, Ui.panel_content_width()]  # (cards follow the width themselves)

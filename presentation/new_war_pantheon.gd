@@ -1,6 +1,7 @@
 extends Control
 ## New War, step 3 (WarSetup, a Mythic war): the pantheon, each one's realm painting with its die. It also sets
-## the realm: the menus and the map take its look. Next: its gods (god_select).
+## the realm: the menus and the map take its look, and the war its music (heard here as it is chosen). Next: its
+## gods (god_select).
 
 const TILE := Vector2(168, 128)  ## a pantheon's tile at scale 1
 
@@ -26,6 +27,7 @@ func _ready() -> void:
 				if GameSettings.pantheon != id:
 					GameSettings.set_pantheon(id)
 					Ui.retheme(self, _backdrop)
+					Music.play(music_track())
 				_show_note(id))
 		b.mouse_entered.connect(func() -> void: _show_note(id))
 		b.mouse_exited.connect(func() -> void: _show_note(GameSettings.pantheon))
@@ -42,6 +44,11 @@ static func _gods_text(pantheon: String) -> String:
 	for g in GodCatalog.gods_of(pantheon, GodCatalog.PRIMARY) + GodCatalog.gods_of(pantheon, GodCatalog.SECONDARY):
 		names.append(TranslationServer.translate(g["name"]))
 	return TranslationServer.translate("%s and %s") % [", ".join(names.slice(0, names.size() - 1)), names[-1]]
+
+
+## The chosen realm's war track (Music asks for it when the screen opens).
+func music_track() -> String:
+	return Looks.current_id() + "_war"
 
 
 func _show_note(id: String) -> void:

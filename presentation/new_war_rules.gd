@@ -1,10 +1,13 @@
 extends Control
 ## New War, step 2 (WarSetup): the kind of war. Classic, the dice game alone (no gods, no favour), or Mythic:
 ## every player has two gods, and any of the mythic mechanics (docs/MECHANICS.md) can be switched on, as can
-## waking the secondary gods from the start. Next: the pantheon (Mythic), or the war itself (Classic).
+## waking the secondary gods from the start. Classic shows the themes in the rules' place instead: the realm
+## the war is fought in, each tile its border (all a Classic war shows of a realm, with its colours and its
+## music, heard here as it is chosen). Next: the pantheon (Mythic), or the war itself (Classic).
 
 const MODE := Vector2(236, 150)  ## a kind of war's tile at scale 1
 const RULE := Vector2(112, 116)  ## a rule's switch at scale 1
+const THEME := Vector2(100, 96)  ## a theme's tile at scale 1
 const CAPTIONS := {Mechanics.AGES: "Ages", Mechanics.FORGE: "Forge"}  ## shorter than Mechanics.NAMES, for the tiles
 
 var _col: VBoxContainer
@@ -12,13 +15,15 @@ var _steps: Control
 var _body: BoxContainer  ## the kinds of war, and the rules beside or under them
 var _modes: VBoxContainer
 var _rules: VBoxContainer
+var _themes: VBoxContainer
+var _backdrop: MenuBackdrop
 var _note: Label
 var _nav: Control
 var _switches: Array[Button] = []
 
 
 func _ready() -> void:
-	Ui.setup_screen(self)
+	_backdrop = Ui.setup_screen(self)
 	_col = Ui.centered_column(self, 10)
 	WarSetup.title(_col, "Rules")
 	_steps = WarSetup.step_bar(_col, 1)
@@ -67,6 +72,20 @@ func _ready() -> void:
 	for b in _switches:
 		_explain_on_hover(b)
 
+	_themes = WarSetup.group("Theme")
+	_body.add_child(_themes)
+	group = ButtonGroup.new()
+	for p in GodCatalog.PANTHEONS:
+		var id: String = p["id"]
+		var b := WarSetup.add_tile(_themes, _frame(id), p["name"], _theme_text(id), THEME, group,
+			GameSettings.pantheon == id, func() -> void:
+				if GameSettings.pantheon != id:
+					GameSettings.set_pantheon(id)
+					Ui.retheme(self, _backdrop)
+					_show_mode()
+					Music.play(music_track()))
+		_explain_on_hover(b)
+
 	_note = WarSetup.note(_col)
 	_show_mode()
 	Ui.on_resize(_body, func() -> void: _fit.call_deferred())
@@ -75,14 +94,37 @@ func _ready() -> void:
 func _set_mode(mode: String) -> void:
 	GameSettings.mode = mode
 	_show_mode()
+	Music.play(music_track())
 
 
-## The rules' switches open in a Mythic war only; the steps and the last button follow the kind of war.
+## Classic: the chosen realm's war track, heard as it is chosen (Music asks for it when the screen opens).
+func music_track() -> String:
+	return Music.MENU if GameSettings.gods_on() else Looks.current_id() + "_war"
+
+
+## A realm's border, the small panel frame of its menus and its war.
+static func _frame(pantheon: String) -> Panel:
+	var ui: Dictionary = Looks.of(pantheon)["ui"]
+	var box := StyleBoxTexture.new()
+	box.texture = load(ui["panel_small"]) if ResourceLoader.exists(ui["panel_small"]) else null
+	box.set_texture_margin_all(ui["panel_small_margin"])
+	box.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	box.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	var frame := Panel.new()
+	frame.add_theme_stylebox_override("panel", box)
+	return frame
+
+
+static func _theme_text(pantheon: String) -> String:
+	return TranslationServer.translate("%s: the war is fought in this realm, with its borders, colours and music.") 		% TranslationServer.translate(GodCatalog.pantheon(pantheon)["realm"])
+
+
+## The rules' switches in a Mythic war, the themes in a Classic one; the steps and the last button follow the
+## kind of war.
 func _show_mode() -> void:
 	var mythic := GameSettings.gods_on()
-	for b in _switches:
-		b.disabled = not mythic
-	_rules.modulate = Color.WHITE if mythic else Color(1, 1, 1, 0.35)
+	_rules.visible = mythic
+	_themes.visible = not mythic
 	var at := _steps.get_index()
 	_steps.queue_free()
 	_col.remove_child(_steps)
@@ -111,7 +153,7 @@ func _show_note(text: String = "") -> void:
 				tr("Mythic: two gods for every player, and %d of the %d mythic rules.") % [n, all])
 			text = which + " " + (tr("Tap a rule to switch it and read it.") if AppWindow.is_mobile() else tr("Point at a rule to read it."))
 		else:
-			text = tr("Classic: the dice game alone, with no gods and no favour.")
+			text = tr("Classic: the dice game alone, with no gods and no favour.") + " " + _theme_text(GameSettings.pantheon)
 	_note.text = text
 
 
@@ -120,17 +162,32 @@ func _explain_on_hover(b: Button) -> void:
 	b.mouse_exited.connect(func() -> void: _show_note())
 
 
+## One layout for both kinds of war, so switching between them moves nothing: the rules and the themes in
+## the same number of rows, each group as large as the larger of the two.
 func _fit() -> void:
-	WarSetup.fit(_col, [[false, 0], [false, 4, 1.3], [false, 4], [true, 4], [true, 2]], _arrange)
+	WarSetup.fit(_col, [[false, 0], [false, 5, 1.3], [false, 5], [true, 5], [true, 3], [true, 5, 1.0, 2]], _arrange)
 
 
-## `layout`: [the rules beside the kinds of war (else under them), switches per row (0: all in one), and
-## optionally how much taller the tiles are (a phone held upright)].
+## `layout`: [the rules or themes beside the kinds of war (else under them), themes per row (0: all in one;
+## the rules take as many rows), and optionally how much taller the tiles are (a phone held upright) and the
+## kinds of war per row (beside the rules: 1, one over the other, unless given; 2 suits a phone held sideways)].
 func _arrange(layout: Array, s: float) -> void:
 	var side: bool = layout[0]
 	var tall: float = layout[2] if layout.size() > 2 else 1.0
 	_body.vertical = not side
 	_body.add_theme_constant_override("separation", int(clampf((30.0 if side else 12.0) * s, 6.0, 40.0)))
-	WarSetup.arrange_group(_modes, s, 1 if side else 0, tall)
-	WarSetup.arrange_group(_rules, s, layout[1], tall)
-	WarSetup.size_note(_note, s, maxf(_rules.get_combined_minimum_size().x, 260.0))
+	WarSetup.arrange_group(_modes, s, layout[3] if layout.size() > 3 else (1 if side else 0), tall)
+	var themes := _themes.get_meta("tiles").size() as int
+	var rows := 1 if layout[1] <= 0 else ceili(themes / float(layout[1]))
+	WarSetup.arrange_group(_themes, s, layout[1], tall)
+	WarSetup.arrange_group(_rules, s, ceili(_switches.size() / float(rows)), tall)
+	var shown := [_rules.visible, _themes.visible]
+	for g in [_rules, _themes]:
+		g.custom_minimum_size = Vector2.ZERO
+		g.visible = true  # a hidden group measures nothing
+	var both := _rules.get_combined_minimum_size().max(_themes.get_combined_minimum_size())
+	for i in 2:
+		var g: Control = [_rules, _themes][i]
+		g.custom_minimum_size = both
+		g.visible = shown[i]
+	WarSetup.size_note(_note, s, maxf(both.x, 260.0))
