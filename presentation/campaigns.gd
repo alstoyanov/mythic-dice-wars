@@ -22,10 +22,12 @@ func _ready() -> void:
 	note.modulate = Color(1, 1, 1, 0.75)
 	col.add_child(note)
 	Ui.wrap_to_screen(note)
+	Ui.on_resize(note, func() -> void: note.visible = not Ui.is_short())  # a phone held sideways: room for the cards
 	_flow = HFlowContainer.new()
 	_flow.alignment = FlowContainer.ALIGNMENT_CENTER
 	_flow.add_theme_constant_override("h_separation", GAP)
 	_flow.add_theme_constant_override("v_separation", GAP)
+	_flow.size_flags_horizontal = Control.SIZE_SHRINK_CENTER  # not as wide as the note above: a third card would fit
 	col.add_child(_flow)
 	for c in CampaignCatalog.CAMPAIGNS:
 		_flow.add_child(_card(c))
@@ -42,29 +44,27 @@ func go_back() -> void:
 	get_tree().change_scene_to_file("res://presentation/main_menu.tscn")
 
 
-## Four cards to a row where they fit, else two (a phone held upright: smaller cards).
+## Four cards to a row where they fit, and on a phone held sideways (narrower cards, two rows: four rows
+## would not fit its height); else two (a phone held upright: smaller cards). 8 cards: never a short last row.
 func _layout() -> void:
 	var room := Ui.panel_content_width()
 	var k := UiTheme.ui_scale()
-	var columns := 4
 	var w := TILE.x * k
-	while columns > 2 and columns * (w + GAP) - GAP > room:
-		columns -= 1
-	if columns == 3:
-		columns = 2  # 8 cards: 4 + 4 or 2 + 2 + 2 + 2, never a short last row
+	var columns := 4 if 4 * (w + GAP) - GAP <= room or Ui.is_sideways() else 2
 	w = minf(w, (room - (columns - 1) * GAP) / columns)
 	var h := w * TILE.y / TILE.x
 	if Ui.is_short():
 		h = minf(h, (Ui.usable_size().y - 170.0) / (8.0 / columns) - GAP)
+	var s := minf(k, minf(w / TILE.x * 1.1, h / TILE.y * 1.25))  # the card's contents fit its width and height
 	for b in _cards:
 		b.custom_minimum_size = Vector2(w, h)
-		var face := minf(h * 0.32, 52.0 * k)
+		var face := minf(h * 0.3, 52.0 * k)
 		for die: TextureRect in b.get_meta("dice"):
 			die.custom_minimum_size = Vector2(face, face)
-		Ui.fit_font(b.get_meta("title"), roundi(17.0 * minf(k, w / TILE.x * 1.1)), w - 24.0, 11)
+		Ui.fit_font(b.get_meta("title"), roundi(17.0 * s), w - 24.0, 11)
 		for l: Label in b.get_meta("small"):
-			l.add_theme_font_size_override("font_size", roundi(13.0 * minf(k, w / TILE.x * 1.1)))
-	_flow.custom_minimum_size.x = columns * (w + GAP) - GAP + 1.0
+			l.add_theme_font_size_override("font_size", maxi(10, roundi(13.0 * s)))
+	_flow.custom_minimum_size.x = columns * (w + GAP) - GAP + 1.0  # exactly `columns` to a row (it is not stretched)
 
 
 func _card(c: Dictionary) -> Button:
