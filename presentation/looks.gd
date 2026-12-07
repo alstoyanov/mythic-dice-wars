@@ -59,6 +59,7 @@ static func of(pantheon: String) -> Dictionary:
 		palette[key] = Color(str(data["palette"][key]))
 	var ui := {
 		"background": dir + "background.jpg", "background_game": dir + "background_game.jpg",
+		"tile": dir + "tile.jpg",  # the wide background made small, for a pantheon's tile (tools/make_theme_tiles.py)
 		"background_portrait": dir + "background_portrait.jpg",
 		"background_portrait_game": dir + "background_portrait_game.jpg",
 		"panel": dir + "panel.png", "panel_small": dir + "panel_small.png",

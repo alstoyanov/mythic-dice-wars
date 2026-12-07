@@ -21,7 +21,8 @@ func _init(id: String) -> void:
 	var path := "res://assets/campaigns/%s/map.jpg" % id
 	_painted = ResourceLoader.exists(path)
 	if not _painted:
-		path = Looks.of(CampaignCatalog.campaign(id)["enemy"])["ui"]["background"]
+		var ui: Dictionary = Looks.of(CampaignCatalog.campaign(id)["enemy"])["ui"]
+		path = ui["background"] if ResourceLoader.exists(ui["background"]) else ui["background_portrait"]
 	if ResourceLoader.exists(path):
 		_picture = load(path)
 

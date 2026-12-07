@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/favour.png-1ec1f0dd2d2d862374b64fc95cd94cc2.c
 
 compress/mode=0
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.8
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

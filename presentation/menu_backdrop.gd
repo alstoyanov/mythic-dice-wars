@@ -64,10 +64,13 @@ func set_look(p: Dictionary, theme_ui: Dictionary) -> void:
 	queue_redraw()
 
 
-## The wide or the tall picture, whichever suits the screen's shape now.
+## The wide or the tall picture, whichever suits the screen's shape now; the other if that one is not there
+## (the Android build leaves the wide ones out: a phone is held upright).
 func _pick_picture() -> void:
 	var tall := size.y > size.x * 1.15 and _paths[1] != ""
 	var path: String = _paths[1] if tall else _paths[0]
+	if not ResourceLoader.exists(path):
+		path = _paths[0] if tall else _paths[1]
 	if path == _shown_path:
 		return
 	_shown_path = path

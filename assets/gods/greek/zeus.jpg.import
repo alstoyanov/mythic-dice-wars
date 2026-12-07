@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/zeus.jpg-7b3fe7aa722edc87d2e4e5df391e5e47.cte
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.8
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

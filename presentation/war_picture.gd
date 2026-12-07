@@ -31,7 +31,8 @@ func _init(picture_kind: Kind, picture_value: int = 0, picture_id: String = "") 
 		Kind.SKILL:
 			_textures.append(Looks.icon("attack"))
 		Kind.PANTHEON:
-			var path: String = Looks.of(id)["ui"]["background"]
+			var ui: Dictionary = Looks.of(id)["ui"]
+			var path: String = ui["tile"] if ResourceLoader.exists(ui["tile"]) else ui["background"]
 			_back = load(path) if ResourceLoader.exists(path) else null
 			_textures.append(DiceArt.face(GodCatalog.pantheon(id)["dice"], 1))
 		Kind.PICTURE:
