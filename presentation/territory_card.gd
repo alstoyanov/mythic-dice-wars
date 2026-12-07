@@ -52,7 +52,7 @@ func show_for(state: MatchState, t: int, look: String) -> void:
 	swatch.custom_minimum_size = Vector2.ONE * 12.0 * _k
 	swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(swatch)
-	var head_text := "Unseen land: its holder and dice are hidden" if hidden else 		"%s · %d dice (holds up to %d)" % [holder.name, state.dice[t], state.cap_of(t)]
+	var head_text := tr("Unseen land: its holder and dice are hidden") if hidden else 		tr("%s · %d dice (holds up to %d)") % [holder.name, state.dice[t], state.cap_of(t)]
 	_label(head, head_text, 14, Color(1, 1, 1, 0.85))
 	for r in rows:
 		_row(r[0], r[1], r[2], r.size() > 3)
@@ -70,12 +70,13 @@ static func _rows(state: MatchState, t: int, look: String, hidden := false) -> A
 		var kind: String = state.sites[t]
 		var site := HolySites.site_name(kind, look)
 		if state.built.has(t):
-			rows.append([site_art(look, kind), site if site.ends_with(HolySites.KIND_NAMES[kind]) else "%s — %s" % [site, HolySites.KIND_NAMES[kind]],
-				"%s. %s" % [_cap(HolySites.RULES[kind]), "It passes to whoever takes the land." if HolySites.STANDING.has(kind) else "Razed if the land is taken."]])
+			var kind_name := Localization.t(HolySites.KIND_NAMES[kind])
+			rows.append([site_art(look, kind), site if site.ends_with(kind_name) else "%s — %s" % [site, kind_name],
+				"%s. %s" % [_cap(Localization.t(HolySites.RULES[kind])), Localization.t("It passes to whoever takes the land.") if HolySites.STANDING.has(kind) else Localization.t("Razed if the land is taken.")]])
 		else:
-			rows.append([site_art(look, kind), "Sacred ground of %s" % site,
-				"Nothing stands here yet. Its holder may build the %s for %d favour: %s." % [HolySites.KIND_NAMES[kind],
-				HolySites.BUILD_COST[kind], HolySites.RULES[kind]], true])
+			rows.append([site_art(look, kind), Localization.t("Sacred ground of %s") % site,
+				Localization.t("Nothing stands here yet. Its holder may build the %s for %d favour: %s.") % [Localization.t(HolySites.KIND_NAMES[kind]),
+				HolySites.BUILD_COST[kind], Localization.t(HolySites.RULES[kind])], true])
 	if hidden:
 		return rows
 	var champ := state.champion_at(t)
@@ -83,15 +84,15 @@ static func _rows(state: MatchState, t: int, look: String, hidden := false) -> A
 		var p := state.players[owner]
 		var next := ""
 		if p.hero_level < Heroes.MAX_LEVEL:
-			next = " Battles won: %d; level %d at %d." % [p.hero_xp, p.hero_level + 1, Heroes.LEVEL_XP[p.hero_level - 1]]
-		rows.append([RealmView.hero_token(p.pantheon), "%s — level %d" % [Heroes.hero_name(p.pantheon), p.hero_level],
-			"%s %s leads this stack: +%d to its battles, attacking or defending.%s" % [Heroes.hero_name(p.pantheon),
-			Heroes.hero(p.pantheon).get("title", ""), p.hero_level, next]])
+			next = " " + Localization.t("Battles won: %d; level %d at %d.") % [p.hero_xp, p.hero_level + 1, Heroes.LEVEL_XP[p.hero_level - 1]]
+		rows.append([RealmView.hero_token(p.pantheon), Localization.t("%s — level %d") % [Heroes.hero_name(p.pantheon), p.hero_level],
+			Localization.t("%s %s leads this stack: +%d to its battles, attacking or defending.") % [Heroes.hero_name(p.pantheon),
+			Localization.t(Heroes.hero(p.pantheon).get("title", "")), p.hero_level] + next])
 	elif champ != "":
-		rows.append([_tex(RealmView.forged_die_path(state.players[owner].pantheon, champ)), Forge.NAMES[champ],
-			_cap(Forge.TEXT[champ]) + "."])
+		rows.append([_tex(RealmView.forged_die_path(state.players[owner].pantheon, champ)), Localization.t(Forge.NAMES[champ]),
+			_cap(Localization.t(Forge.TEXT[champ])) + "."])
 	if state.wards.has(t) and state.wards[t]["player"] == owner:
-		rows.append([Looks.icon("ward"), "Warded", "+%d defence until %s's next turn." % [state.wards[t]["bonus"],
+		rows.append([Looks.icon("ward"), Localization.t("Warded"), Localization.t("+%d defence until %s's next turn.") % [state.wards[t]["bonus"],
 			state.players[owner].name]])
 	return rows
 

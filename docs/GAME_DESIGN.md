@@ -476,7 +476,7 @@ Boot → Splash (key art + title, tap to skip)
        ├─ New War ─► Battlefield ─► Rules ─► (Mythic: Pantheon ─► Choose your gods) ─► War ─► Result ─► (New war | Main menu)
        ├─ Quick War ─────────────────────────────────────────► War   (last choices)
        ├─ Campaigns ─► Campaign (map + briefing) ─► Choose your gods ─► War ─► (Continue | Try again)
-       ├─ Settings (sound, volume, battle speed, how long battle results stay, dice counts, full screen)
+       ├─ Settings (language, sound, music, volumes, battle speed, how long battle results stay, dice counts, full screen)
        ├─ How to play (animated pages; the gods are in the Book)
        ├─ Credits
        └─ Quit (desktop only)
@@ -539,8 +539,14 @@ Feedback: the attackable neighbours pulse orange, the selection is lifted and ou
 - Below 720 px wide, menus stack. Below 600 px tall with a wide aspect, game screens put the board beside the controls (`GameLayout`).
 - Safe areas (notches, gesture bars) are respected. The Android back button returns to the menu.
 
-### 9.5 Localisation [MVP]
-All strings go through `tr()` (as in Chasm of Knights). Planned first languages: English, Bulgarian, German, Spanish, French, Portuguese, Chinese (subset fonts as in Chasm). God names stay in their usual English forms, with a native-script subtitle as flavour [LATER].
+### 9.5 Localisation [POC]
+Ten languages, the same as Chasm of Knights': English, Spanish, German, French, Italian, Portuguese, Russian, Bulgarian, Chinese and Japanese. The language is chosen with the flags at the top of Settings; on the first start it follows the computer's language (English if the game does not have it).
+- **How:** the English texts are the keys (`tr()` in nodes, `Localization.t()` or `TranslationServer.translate()` in static code and the core's catalogs). `Localization` (session/localization.gd) registers one `Translation` per language from three tables in session/l10n/: `LocaleUi` (menus, the war, the battles, the help pages, the lobby), `LocaleGods` (pantheons, gods, their titles, boons and banes, heroes, the mythic rules' names and effects) and `LocaleLore` (the Book of the Gods' stories and "Did you know?"). Each entry is `"English": [es, de, fr, bg, ru, it, pt, zh, ja]`.
+- **Formatted texts** are translated first and formatted after (`tr("%d lands") % n`), so every translation keeps the same placeholders in the same order (Godot has no positional `%1$s`).
+- **Checking:** `python tools/l10n_keys.py` dumps the catalogs (tools/l10n_dump.gd), scans the scripts for texts and lists every text a table is missing, and every table key no longer used.
+- **Fonts:** PT Serif covers the Latin and Cyrillic languages. Chinese and Japanese use Noto Serif SC and JP cut down to the characters the tables use (about 0.5 MB each) by `python tools/make_cjk_fonts.py`; run it again after changing the tables.
+- **Not translated (yet):** the campaigns' stories, briefings and battle names. God names keep their usual form in each language (Zeus, Зевс, 宙斯, ゼウス).
+- Long captions on the New War tiles shrink, then wrap onto two lines, so German and Russian fit on a phone.
 
 ---
 
@@ -643,6 +649,7 @@ ai/
   ai_player.gd       AiPlayer: attack and miracle choice per level
 session/
   game_settings.gd   GameSettings: preferences + last war choices (user://settings.cfg)
+  localization.gd    Localization: the languages, and the translation tables in l10n/ (locale_ui, locale_gods, locale_lore)
   campaign_progress.gd   CampaignProgress: battles won, difficulty, the campaign gods (user://campaigns.cfg)
 presentation/
   ui.gd, ui_theme.gd, icon_button.gd, menu_backdrop.gd, game_layout.gd, end_overlay.gd, app_window.gd
@@ -703,7 +710,7 @@ A release APK for a store needs a release keystore (Project > Export > Android >
 - Responsive: landscape and portrait (checked at 1280 × 800 and 540 × 960).
 
 ### 14.2 What is not (yet)
-Hotseat, saves, a pause menu, music, localisation, colour-blind emblems, exports. The player list is hidden on a phone held upright.
+Hotseat, saves, a pause menu, music for most realms, translated campaign stories, colour-blind emblems, exports. The player list is hidden on a phone held upright.
 
 ### 14.3 Running it
 ```sh

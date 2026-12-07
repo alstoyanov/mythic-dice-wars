@@ -51,7 +51,7 @@ func _ready() -> void:
 	}
 	for id in Mechanics.available():
 		var b := WarSetup.add_tile(_rules, WarPicture.new(WarPicture.Kind.PICTURE, 1, str(pictures.get(id, ""))),
-			CAPTIONS.get(id, Mechanics.NAMES[id]), "%s: %s" % [Mechanics.NAMES[id], Mechanics.SUMMARY[id]], RULE, null,
+			CAPTIONS.get(id, Mechanics.NAMES[id]), "%s: %s" % [tr(Mechanics.NAMES[id]), tr(Mechanics.SUMMARY[id])], RULE, null,
 			GameSettings.mythic_rules.has(id), func(on: bool) -> void:
 				GameSettings.mythic_rules.erase(id)
 				if on:
@@ -59,7 +59,7 @@ func _ready() -> void:
 				_show_note())
 		_switches.append(b)
 	var awake := WarSetup.add_tile(_rules, WarPicture.new(WarPicture.Kind.PICTURE, 1, "res://assets/ui/icons/awaken.png"),
-		"Gods awake", "Gods awake: every secondary god is awake from the start, instead of waking after %d conquests." \
+		"Gods awake", tr("Gods awake: every secondary god is awake from the start, instead of waking after %d conquests.") \
 			% MatchState.AWAKEN_CONQUESTS, RULE, null, GameSettings.awakening == "start", func(on: bool) -> void:
 				GameSettings.awakening = "start" if on else "milestone"
 				_show_note())
@@ -105,11 +105,13 @@ func _show_note(text: String = "") -> void:
 	if text == "":
 		if GameSettings.gods_on():
 			var n := Mechanics.rules_from(GameSettings.mythic_rules).size()
-			text = "Mythic: two gods for every player, and %s of the %d mythic rules. %s" % [
-				"none" if n == 0 else ("all" if n == Mechanics.available().size() else str(n)), Mechanics.available().size(),
-				"Tap a rule to switch it and read it." if AppWindow.is_mobile() else "Point at a rule to read it."]
+			var all := Mechanics.available().size()
+			var which := tr("Mythic: two gods for every player, and none of the mythic rules.") if n == 0 else \
+				(tr("Mythic: two gods for every player, and all %d mythic rules.") % all if n == all else
+				tr("Mythic: two gods for every player, and %d of the %d mythic rules.") % [n, all])
+			text = which + " " + (tr("Tap a rule to switch it and read it.") if AppWindow.is_mobile() else tr("Point at a rule to read it."))
 		else:
-			text = "Classic: the dice game alone, with no gods and no favour."
+			text = tr("Classic: the dice game alone, with no gods and no favour.")
 	_note.text = text
 
 

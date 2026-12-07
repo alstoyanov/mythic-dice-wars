@@ -47,10 +47,10 @@ func _build() -> void:
 		child.queue_free()
 	var c := CampaignCatalog.campaign(_id)
 	var k := UiTheme.ui_scale()
-	Ui.title(_col, c["title"])
+	Ui.title(_col, tr(c["title"]))
 	var sub := Label.new()
-	sub.text = "%s against %s · %s" % [GodCatalog.pantheon(c["player"])["name"], GodCatalog.pantheon(c["enemy"])["name"],
-		GodCatalog.pantheon(c["enemy"])["realm"]]
+	sub.text = tr("%s against %s") % [tr(GodCatalog.pantheon(c["player"])["name"]), tr(GodCatalog.pantheon(c["enemy"])["name"])] \
+		+ " · " + tr(GodCatalog.pantheon(c["enemy"])["realm"])
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.modulate = Color(1, 1, 1, 0.75)
 	_col.add_child(sub)
@@ -108,13 +108,14 @@ func _fill_brief() -> void:
 	var k := UiTheme.ui_scale()
 	var w := _brief.custom_minimum_size.x
 	var accent: Color = UiTheme.current_palette()["accent"]
-	var name_label := _text("Battle %d · %s" % [_selected + 1, b["name"]], 20, accent, w)
+	var name_label := _text(tr("Battle %d · %s") % [_selected + 1, tr(b["name"])], 20, accent, w)
 	name_label.add_theme_font_override("font", UiTheme.title_font())
 	var size_name := CampaignCatalog.size_of(_id, _selected)
-	var facts := "%s board (%d territories), %s · %d %s · %s" % [size_name.capitalize(), MapGenerator.SIZES[size_name],
-		"hexagons" if CampaignCatalog.battle_grid(_selected) == RealmMap.GRID_HEX else "squares",
-		b["rivals"].size(), "rival" if b["rivals"].size() == 1 else "rivals",
-		AiPlayer.LEVEL_NAMES[CampaignCatalog.rival_level(b, CampaignProgress.difficulty)]]
+	var n: int = b["rivals"].size()
+	var facts := tr("%s board (%d territories), %s") % [tr(size_name.capitalize()), MapGenerator.SIZES[size_name],
+		tr("hexagons") if CampaignCatalog.battle_grid(_selected) == RealmMap.GRID_HEX else tr("squares")] + " · " \
+		+ (tr("1 rival") if n == 1 else tr("%d rivals") % n) + " · " \
+		+ tr(AiPlayer.LEVEL_NAMES[CampaignCatalog.rival_level(b, CampaignProgress.difficulty)])
 	_text(facts, 14, Color(1, 1, 1, 0.8), w)
 	# The rivals' portraits.
 	var rivals := HBoxContainer.new()
@@ -128,47 +129,48 @@ func _fill_brief() -> void:
 			pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 			pic.custom_minimum_size = Vector2.ONE * minf(40.0 * k, (w - 5 * 6.0) / 6.0)
-			pic.tooltip_text = "%s, %s" % [GodCatalog.god(god_id)["name"], GodCatalog.god(god_id)["title"]]
+			pic.tooltip_text = "%s, %s" % [tr(GodCatalog.god(god_id)["name"]), tr(GodCatalog.god(god_id)["title"])]
 			rivals.add_child(pic)
 		if r != b["rivals"][-1]:
 			rivals.add_child(VSeparator.new())
 	var special: Array[String] = []
 	var kinds := CampaignCatalog.obstacle_kinds(b)
 	if not kinds.is_empty() and not CampaignStory.briefing(_id, _selected).contains("cannot be crossed"):
-		var names := kinds.map(func(kind: String) -> String: return OBSTACLE_NAMES[kind])
-		special.append("%s cannot be crossed." % _sentence(_join(names)))
+		var names := kinds.map(func(kind: String) -> String: return tr(OBSTACLE_NAMES[kind]))
+		special.append(tr("%s cannot be crossed.") % _sentence(_join(names)))
 	if CampaignCatalog.battle_regions(_selected):
-		special.append("Each side starts in its own region.")
+		special.append(tr("Each side starts in its own region."))
 	if CampaignCatalog.battle_fog(_selected):
-		special.append("Fog of war: you see only your lands and their neighbours.")
+		special.append(tr("Fog of war: you see only your lands and their neighbours."))
 	_text(" ".join(special), 14, Color(0.85, 0.95, 1.0), w)
 	# The mythic mechanics (docs/MECHANICS.md §12): those of this campaign and the ones before it.
 	var rules := Mechanics.rules_for_campaign(_id)
 	if not rules.is_empty():
 		var fresh := Mechanics.introduced_by(_id)
-		var line := "Rules: %s." % _sentence(Mechanics.describe(rules))
+		var line := tr("Rules: %s.") % _sentence(Mechanics.describe(rules))
 		if fresh != "":
-			line += " New in this campaign: %s — %s" % [Mechanics.NAMES[fresh], Mechanics.SUMMARY[fresh]]
+			line += " " + tr("New in this campaign: %s — %s") % [tr(Mechanics.NAMES[fresh]), tr(Mechanics.SUMMARY[fresh])]
 		var ages: Dictionary = b.get("ages", {})
 		if rules.has(Mechanics.AGES) and not ages.is_empty():
 			var plan := Ages.plan(MapGenerator.SIZES[size_name], ages)
-			line += " Here the calendar runs only to %s%s." % [Ages.age_name(plan["last"], CampaignCatalog.campaign(_id)["enemy"]),
-				"" if plan["long_count"] else ", and the war is won by conquest alone"]
+			var last := Ages.age_name(plan["last"], CampaignCatalog.campaign(_id)["enemy"])
+			line += " " + (tr("Here the calendar runs only to %s.") % last if plan["long_count"] else
+				tr("Here the calendar runs only to %s, and the war is won by conquest alone.") % last)
 		_text(line, 14, Color(1.0, 0.92, 0.7), w)
 	_text(CampaignStory.briefing(_id, _selected), 15, Color.WHITE, w)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	_brief.add_child(row)
 	var board := Button.new()
-	board.text = "See the board"
+	board.text = tr("See the board")
 	board.pressed.connect(_show_board)
 	Ui.hover_effect(board)
 	row.add_child(board)
 	var level := OptionButton.new()
 	for d in CampaignCatalog.DIFFICULTIES:
-		level.add_item("Difficulty: %s" % d)
+		level.add_item(tr("Difficulty: %s") % tr(d))
 	level.selected = CampaignProgress.difficulty
-	level.tooltip_text = "Easy: every rival one level weaker. Hard: one level stronger. For every campaign."
+	level.tooltip_text = tr("Easy: every rival one level weaker. Hard: one level stronger. For every campaign.")
 	level.item_selected.connect(func(i: int) -> void:
 		Sound.play("toggle")
 		CampaignProgress.difficulty = i
@@ -184,7 +186,7 @@ const OBSTACLE_NAMES := {"mountains": "mountains", "forest": "forests", "river":
 static func _join(names: Array) -> String:
 	if names.size() == 1:
 		return names[0]
-	return ", ".join(names.slice(0, names.size() - 1)) + " and " + names[-1]
+	return TranslationServer.translate("%s and %s") % [", ".join(names.slice(0, names.size() - 1)), names[-1]]
 
 
 static func _sentence(t: String) -> String:
@@ -240,9 +242,9 @@ func _show_ending() -> void:
 	var text := CampaignStory.outro(_id)
 	var next := CampaignCatalog.index_of(_id) + 1
 	if next < CampaignCatalog.CAMPAIGNS.size():
-		text += "\n\nThe next campaign is open: %s." % CampaignCatalog.CAMPAIGNS[next]["title"]
+		text += "\n\n" + tr("The next campaign is open: %s.") % tr(CampaignCatalog.CAMPAIGNS[next]["title"])
 	else:
-		text += "\n\nEvery campaign is won."
+		text += "\n\n" + tr("Every campaign is won.")
 	_open(CampaignPages.Story.new(_id, c["title"], text))
 
 

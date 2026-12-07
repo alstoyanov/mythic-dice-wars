@@ -13,7 +13,8 @@ static func build(col: VBoxContainer, god_id: String, k: float, fit: float, room
 	var accent: Color = UiTheme.current_palette()["accent"]
 	title(col, g["name"], fit)
 	var primary: bool = g["role"] == GodCatalog.PRIMARY
-	text(col, "%s · %s god" % [g["title"], "Primary" if primary else "Secondary"], 16, k, accent, 0.0, room,
+	var t := func(key: String) -> String: return TranslationServer.translate(key)
+	text(col, (t.call("%s · Primary god") if primary else t.call("%s · Secondary god")) % t.call(g["title"]), 16, k, accent, 0.0, room,
 		HORIZONTAL_ALIGNMENT_CENTER)
 	var side := minf(room * 0.34, 130.0 * k) if narrow else minf(room * 0.3, 230.0 * k)
 	var body := HBoxContainer.new()
@@ -27,14 +28,14 @@ static func build(col: VBoxContainer, god_id: String, k: float, fit: float, room
 	var facts := VBoxContainer.new()
 	facts.add_theme_constant_override("separation", 4 if narrow else 8)
 	body.add_child(facts)
-	text(facts, "%s: %s" % [g["boon_name"], g["boon_text"]], 15, k, Color(0.75, 1.0, 0.75), text_w, room)
+	text(facts, "%s: %s" % [t.call(g["boon_name"]), t.call(g["boon_text"])], 15, k, Color(0.75, 1.0, 0.75), text_w, room)
 	if g.has("bane_name"):
-		text(facts, "%s: %s" % [g["bane_name"], g["bane_text"]], 15, k, Color(1.0, 0.65, 0.6), text_w, room)
+		text(facts, "%s: %s" % [t.call(g["bane_name"]), t.call(g["bane_text"])], 15, k, Color(1.0, 0.65, 0.6), text_w, room)
 	var story: Control = facts if not narrow else col
 	var story_w := text_w if not narrow else room
 	text(story, str(lore.get("lore", "")), 16, k, Color.WHITE, story_w, room)
 	if str(lore.get("did_you_know", "")) != "":
-		text(story, "Did you know? " + str(lore["did_you_know"]), 15, k, Color(1, 1, 1, 0.75), story_w, room)
+		text(story, t.call("Did you know? %s") % t.call(str(lore["did_you_know"])), 15, k, Color(1, 1, 1, 0.75), story_w, room)
 
 
 ## A page's title in the realm's title font, a little smaller when the page was shrunk to fit.
@@ -60,7 +61,7 @@ static func portrait(god_id: String) -> TextureRect:
 static func text(parent: Control, t: String, font_size: int, k: float, color: Color, width: float, room: float,
 		align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
 	var l := Label.new()
-	l.text = t
+	l.text = TranslationServer.translate(t)
 	l.horizontal_alignment = align
 	l.add_theme_font_size_override("font_size", roundi(font_size * k))
 	if color != Color.WHITE:

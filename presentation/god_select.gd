@@ -37,8 +37,8 @@ func _build() -> void:
 	else:  # (no title on a short screen: the steps' bar names the step)
 		WarSetup.title(_col, "Choose your gods")
 		WarSetup.step_bar(_col, 3)
-	var primary := "Primary god — a blessing without a price"
-	var secondary := "Secondary god — great power, at a price"
+	var primary := tr("Primary god — a blessing without a price")
+	var secondary := tr("Secondary god — great power, at a price")
 	if layout == "cards":
 		_section(_col, primary, GodCatalog.PRIMARY)
 		_section(_col, secondary, GodCatalog.SECONDARY)
@@ -54,8 +54,8 @@ func _build() -> void:
 		_row(rows, primary, GodCatalog.PRIMARY, tile_w)
 		_row(rows, secondary, GodCatalog.SECONDARY, tile_w)
 	var note := Label.new()
-	note.text = ("The secondary god wakes after %d conquests." % MatchState.AWAKEN_CONQUESTS) \
-		if GameSettings.awakening == "milestone" or _in_campaign() else "Both gods are awake from the start."
+	note.text = (tr("The secondary god wakes after %d conquests.") % MatchState.AWAKEN_CONQUESTS) \
+		if GameSettings.awakening == "milestone" or _in_campaign() else tr("Both gods are awake from the start.")
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.modulate = Color(1, 1, 1, 0.7)
 	_col.add_child(note)
@@ -75,7 +75,7 @@ func _row(parent: Control, heading_text: String, role: String, tile_w: float) ->
 	parent.add_child(box)
 	var width := 3.0 * tile_w + 2.0 * TILE_GAP
 	var heading := Label.new()
-	heading.text = heading_text
+	heading.text = tr(heading_text)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	heading.add_theme_color_override("font_color", UiTheme.current_palette()["accent"])
 	box.add_child(heading)
@@ -93,9 +93,9 @@ func _row(parent: Control, heading_text: String, role: String, tile_w: float) ->
 		l.custom_minimum_size.x = width
 		powers.add_child(l)
 	var show := func(g: Dictionary) -> void:
-		boon.text = "%s: %s" % [g["boon_name"], g["boon_text"]]
+		boon.text = "%s: %s" % [tr(g["boon_name"]), tr(g["boon_text"])]
 		bane.visible = g.has("bane_name")
-		bane.text = "%s: %s" % [g.get("bane_name", ""), g.get("bane_text", "")]
+		bane.text = "%s: %s" % [tr(g.get("bane_name", "")), tr(g.get("bane_text", ""))]
 	var chosen := _chosen(role)
 	var group := ButtonGroup.new()
 	for g in GodCatalog.gods_of(_pantheon(), role):
@@ -118,7 +118,7 @@ func _tile(g: Dictionary, group: ButtonGroup, role: String, w: float) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(w, w * 1.12)
 	b.button_pressed = g["id"] == _chosen(role)
-	b.tooltip_text = "%s, %s" % [g["name"], g["title"]]
+	b.tooltip_text = "%s, %s" % [tr(g["name"]), tr(g["title"])]
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
 	box.offset_left = 9.0
@@ -138,7 +138,7 @@ func _tile(g: Dictionary, group: ButtonGroup, role: String, w: float) -> Button:
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(pic)
 	var name_label := Label.new()
-	name_label.text = g["name"]
+	name_label.text = tr(g["name"])
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(name_label)
@@ -154,7 +154,7 @@ func _tile(g: Dictionary, group: ButtonGroup, role: String, w: float) -> Button:
 
 func _section(col: Control, heading_text: String, role: String) -> void:
 	var heading := Label.new()
-	heading.text = heading_text
+	heading.text = tr(heading_text)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	heading.add_theme_color_override("font_color", UiTheme.current_palette()["accent"])
 	col.add_child(heading)
@@ -226,7 +226,7 @@ func _card(g: Dictionary, group: ButtonGroup, role: String) -> Button:
 
 func _text(t: String, font_size: int, color: Color = Color.WHITE) -> Label:
 	var l := Label.new()
-	l.text = t
+	l.text = tr(t)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.add_theme_font_size_override("font_size", font_size)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE

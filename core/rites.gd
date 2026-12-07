@@ -66,15 +66,15 @@ static func of_branch(branch: String, tier: int) -> Array[Dictionary]:
 static func block_reason(id: String, owned: Array) -> String:
 	var r := rite(id)
 	if r.is_empty():
-		return "No such rite."
+		return TranslationServer.translate("No such rite.")
 	if owned.has(id):
-		return "Already yours."
+		return TranslationServer.translate("Already yours.")
 	var tier := int(r["tier"])
 	var branch: String = r["branch"]
 	for o in owned:
 		var other := rite(str(o))
 		if other.get("branch", "") == branch and int(other.get("tier", 0)) == tier:
-			return "You chose the other rite of this tier."
+			return TranslationServer.translate("You chose the other rite of this tier.")
 	if tier > 1:
 		var has_before := false
 		for o in owned:
@@ -82,5 +82,5 @@ static func block_reason(id: String, owned: Array) -> String:
 			if other.get("branch", "") == branch and int(other.get("tier", 0)) == tier - 1:
 				has_before = true
 		if not has_before:
-			return "First the rite before it (%s, tier %d)." % [BRANCH_NAMES[branch], tier - 1]
+			return TranslationServer.translate("First the rite before it (%s, tier %d).") % [TranslationServer.translate(BRANCH_NAMES[branch]), tier - 1]
 	return ""

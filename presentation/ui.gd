@@ -170,7 +170,7 @@ static func scaled_font(control: Control, size: int, key: String = "font_size") 
 
 static func title(col: Control, text: String) -> void:
 	var l := Label.new()
-	l.text = text
+	l.text = TranslationServer.translate(text)
 	l.theme_type_variation = "TitleLabel"
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(l)
@@ -234,7 +234,7 @@ static func mark_choice(b: Button) -> void:
 
 static func button(col: Control, text: String, on_press: Callable) -> Button:
 	var b := Button.new()
-	b.text = text
+	b.text = TranslationServer.translate(text)
 	b.custom_minimum_size = Vector2(220, 44)
 	b.pressed.connect(on_press)
 	hover_effect(b)

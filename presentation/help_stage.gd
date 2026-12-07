@@ -676,6 +676,7 @@ func _round_rect(r: Rect2, color: Color, width: float, filled: bool = false) -> 
 
 ## Text centred on `p`, drawn at the screen's own size so it stays sharp.
 func _text(p: Vector2, text: String, size_px: float, color: Color, pop: float = 1.0) -> void:
+	text = tr(text)
 	if pop <= 0.01 or _font == null:
 		return
 	var scale := _xf.get_scale().x

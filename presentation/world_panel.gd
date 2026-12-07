@@ -134,17 +134,18 @@ func refresh() -> void:
 		var a := maxi(0, state.age)
 		_age_icon.texture = _tex(age_art(a + 1))
 		_age_title.text = Ages.age_name(a, state.look)
-		_age_rule.text = Ages.RULES[a][0].to_upper() + Ages.RULES[a].substr(1)
+		var rule := tr(Ages.RULES[a])
+		_age_rule.text = rule[0].to_upper() + rule.substr(1)
 		var next := state.next_age_round()
 		var parts: Array[String] = []
 		if next > 0:
 			var left := next - state.round_number
 			var what := Ages.flood_name(state.look) if a == Ages.WOOD else Ages.age_name(a + 1, state.look)
-			parts.append("%s in %d" % [what, left])
+			parts.append(tr("%s in %d") % [what, left])
 		var end := state.rounds_to_calendar_end()
 		if end >= 0:
-			parts.append("the end in %d" % end)
-		_age_next.text = "Round %d · %s" % [state.round_number, ", ".join(parts)] if not parts.is_empty() else "Round %d" % state.round_number
+			parts.append(tr("the end in %d") % end)
+		_age_next.text = tr("Round %d · %s") % [state.round_number, ", ".join(parts)] if not parts.is_empty() else tr("Round %d") % state.round_number
 		_age_next.visible = not folded
 		_age_title.visible = not folded
 		_age_rule.visible = not folded
@@ -156,12 +157,13 @@ func refresh() -> void:
 		_omen_row.visible = not o.is_empty()
 		if not o.is_empty():
 			_omen_icon.texture = _tex("res://assets/omens/%s.png" % o["id"])
-			_omen_title.text = "Omen: %s" % o["name"]
-			_omen_rule.text = "A quiet sky: no omen this round" if o["id"] == "clear" else 				str(o["text"])[0].to_upper() + str(o["text"]).substr(1) + " (this round)"
+			_omen_title.text = tr("Omen: %s") % tr(o["name"])
+			var omen_text := tr(str(o["text"]))
+			_omen_rule.text = tr("A quiet sky: no omen this round") if o["id"] == "clear" else 				omen_text[0].to_upper() + omen_text.substr(1) + tr(" (this round)")
 			_omen_title.visible = not folded
 			_omen_rule.visible = not folded
-			_omen_row.tooltip_text = "Every round the sky gives one rule to everyone. %s: %s." % [o["name"], o["text"]]
-	tooltip_text = "Tap to close."
+			_omen_row.tooltip_text = tr("Every round the sky gives one rule to everyone. %s: %s.") % [tr(o["name"]), omen_text]
+	tooltip_text = tr("Tap to close.")
 	if not docked:
 		reset_size()
 
@@ -180,16 +182,16 @@ func age_art(n: int) -> String:
 ## The whole calendar in words (the age row's tooltip).
 func _calendar_tip() -> String:
 	var p := state.age_plan
-	var lines: Array[String] = ["The ages of the war (every player lives under the same age):"]
+	var lines: Array[String] = [tr("The ages of the war (every player lives under the same age):")]
 	var starts: Array = p["starts"]
 	for i in int(p["last"]) + 1:
 		var from := int(starts[i])
-		lines.append("%s %s (from round %d): %s" % ["▶" if state.age == i else "·", Ages.age_name(i, state.look), from, Ages.RULES[i]])
+		lines.append("%s " % ("▶" if state.age == i else "·") + tr("%s (from round %d): %s") % [Ages.age_name(i, state.look), from, tr(Ages.RULES[i])])
 		if i == Ages.WOOD and int(p["last"]) >= Ages.TWINS:
-			lines.append("· %s (round %d): every stack of %d or more dice loses %d" % [Ages.flood_name(state.look),
+			lines.append("· " + tr("%s (round %d): every stack of %d or more dice loses %d") % [Ages.flood_name(state.look),
 				int(starts[Ages.TWINS]), Ages.FLOOD_MIN, Ages.FLOOD_LOSS])
 	if p.get("long_count", false):
-		lines.append("· %s (after round %d): the player with the most territories wins" % [Ages.end_name(state.look), int(p["end"])])
+		lines.append("· " + tr("%s (after round %d): the player with the most territories wins") % [Ages.end_name(state.look), int(p["end"])])
 	return "\n".join(lines)
 
 

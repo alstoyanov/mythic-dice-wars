@@ -159,7 +159,7 @@ func _realm_tile(parent: Control, p: Dictionary, tile: Vector2) -> void:
 	parent.add_child(b)  # first: the labels measure their text with the theme's font
 	b.custom_minimum_size = tile
 	b.focus_mode = Control.FOCUS_NONE
-	b.tooltip_text = p["realm"]
+	b.tooltip_text = tr(p["realm"])
 	var box := _inside(b, 8.0)
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	var die := TextureRect.new()
@@ -220,7 +220,7 @@ func _god_tile(parent: Control, g: Dictionary, w: float) -> void:
 	parent.add_child(b)
 	b.custom_minimum_size = Vector2(w, w * 1.15)
 	b.focus_mode = Control.FOCUS_NONE
-	b.tooltip_text = "%s, %s" % [g["name"], g["title"]]
+	b.tooltip_text = "%s, %s" % [tr(g["name"]), tr(g["title"])]
 	var box := _inside(b, 9.0)
 	var pic := GodView.portrait(g["id"])
 	pic.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -253,10 +253,10 @@ func _buttons(play: bool) -> void:
 	row.add_child(back)
 	if play:
 		var b := Button.new()
-		b.text = "Play with %s" % GodCatalog.god(_god)["name"]
+		b.text = tr("Play with %s") % tr(GodCatalog.god(_god)["name"])
 		b.custom_minimum_size = Vector2(200, 44)
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		b.tooltip_text = "Start a New War with this pantheon and this god."
+		b.tooltip_text = tr("Start a New War with this pantheon and this god.")
 		b.pressed.connect(_play_with)
 		Ui.hover_effect(b)
 		row.add_child(b)
@@ -283,7 +283,7 @@ func _inside(b: Button, margin: float) -> VBoxContainer:
 ## A one-line label (sized by the caller).
 func _label(parent: Control, t: String, font_size: int, color: Color) -> Label:
 	var l := Label.new()
-	l.text = t
+	l.text = tr(t)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.add_theme_font_size_override("font_size", roundi(font_size * _k()))

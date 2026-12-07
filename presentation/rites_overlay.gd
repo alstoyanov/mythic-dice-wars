@@ -24,16 +24,16 @@ func _build() -> void:
 	var k := k()
 	var me := state.players[player]
 	var title := Label.new()
-	title.text = "Rites"
+	title.text = tr("Rites")
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_override("font", UiTheme.title_font())
 	title.add_theme_font_size_override("font_size", roundi(28 * k))
 	col.add_child(title)
 	var intro := Label.new()
-	intro.text = "Favour: %d. Tiers cost %d, %d and %d favour; each needs the one before, and at the second you choose one of two. One rite per turn." % [
+	intro.text = tr("Favour: %d. Tiers cost %d, %d and %d favour; each needs the one before, and at the second you choose one of two. One rite per turn.") % [
 		me.favor, Rites.COSTS[0], Rites.COSTS[1], Rites.COSTS[2]]
 	if not can_buy:
-		intro.text += " (You can buy on your turn.)"
+		intro.text += " " + tr("(You can buy on your turn.)")
 	intro.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	intro.custom_minimum_size.x = room()
@@ -52,7 +52,7 @@ func _build() -> void:
 		box.custom_minimum_size.x = width
 		grid.add_child(box)
 		var head := Label.new()
-		head.text = Rites.BRANCH_NAMES[branch]
+		head.text = tr(Rites.BRANCH_NAMES[branch])
 		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		head.add_theme_font_override("font", UiTheme.bold_font())
 		head.add_theme_font_size_override("font_size", roundi(19 * k))
@@ -75,14 +75,14 @@ func _rite_button(r: Dictionary, me: MatchState.PlayerState, width: float, k: fl
 	b.add_theme_font_size_override("font_size", roundi(14 * k))
 	var owned := me.rites.has(id)
 	var why := "" if owned else (state.rite_block_reason(id) if can_buy and state.current == player else Rites.block_reason(id, me.rites))
-	var head := "✓ %s" % r["name"] if owned else "%s (%d)" % [r["name"], Rites.cost(id)]
-	b.text = "%s\n%s" % [head, r["text"]]
+	var head := "✓ %s" % tr(r["name"]) if owned else "%s (%d)" % [tr(r["name"]), Rites.cost(id)]
+	b.text = "%s\n%s" % [head, tr(r["text"])]
 	var icon := "res://assets/rites/%s/%d.png" % [r["branch"], ICON_INDEX.get(id.get_slice("_", 1), 1)]
 	if ResourceLoader.exists(icon):
 		b.icon = load(icon)
 		b.expand_icon = false
 		b.add_theme_constant_override("icon_max_width", roundi(36 * k))
-	b.tooltip_text = why if why != "" else r["text"]
+	b.tooltip_text = why if why != "" else tr(r["text"])
 	if owned:
 		b.disabled = true
 		b.modulate = Color(1.0, 0.92, 0.6)

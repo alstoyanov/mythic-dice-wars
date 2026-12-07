@@ -4,10 +4,14 @@ extends RefCounted
 ## look the player chose in Settings. Built in code, so there is nothing to import; to restyle a
 ## look, edit its palette. Custom type variations: "TitleLabel", "TopBar".
 
-## Fonts: PT Serif (SIL Open Font License, assets/fonts/OFL-PTSerif.txt) for text; each realm's
-## theme brings its own title font. A browser has no system fonts, so the web build depends on these.
+## Fonts (SIL Open Font License, the OFL files next to them): PT Serif for Latin and Cyrillic text,
+## and Noto Serif SC / JP cut down to the characters of the Chinese and Japanese texts (remake them
+## with tools/make_cjk_fonts.py after changing those texts); each realm's theme brings its own title
+## font, which falls back on them. A browser has no system fonts, so the web build depends on these.
 const FONT_REGULAR := "res://assets/fonts/PTSerif-Regular.ttf"
 const FONT_BOLD := "res://assets/fonts/PTSerif-Bold.ttf"
+const FONT_CHINESE := "res://assets/fonts/NotoSerifSC-Subset.ttf"
+const FONT_JAPANESE := "res://assets/fonts/NotoSerifJP-Subset.ttf"
 ## Used only if the bundled files are missing.
 const FALLBACK_FONT_NAMES := ["Georgia", "Palatino Linotype", "Book Antiqua", "Cambria", "Times New Roman", "serif"]
 
@@ -128,6 +132,18 @@ static func build(p: Dictionary, scale: float = 1.0, compact: bool = false, ui: 
 			frame = _box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 8, 0, Vector2(6, 6))
 		t.set_stylebox(state, "FlagButton", frame)
 
+	# Language buttons (a flag on a frame; the chosen language is the pressed one).
+	t.set_type_variation("FlagButton", "Button")
+	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		var frame := _box(Color(0, 0, 0, 0.25), border.darkened(0.3), 8, 2, Vector2(6, 6))
+		if state == "hover":
+			frame = _box(Color(0, 0, 0, 0.25), accent, 8, 2, Vector2(6, 6))
+		elif state == "pressed" or state == "hover_pressed":
+			frame = _box(Color(p["button"], 0.9), accent, 8, 4, Vector2(6, 6))
+		elif state == "focus":
+			frame = _box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 8, 0, Vector2(6, 6))
+		t.set_stylebox(state, "FlagButton", frame)
+
 	# Drop-down list of an OptionButton.
 	t.set_stylebox("panel", "PopupMenu", _box(Color(p["panel"], 1.0), border, 6, 2, Vector2(6, 6)))
 	if ui.has("panel_small"):
@@ -215,9 +231,20 @@ static var _font_cache: Dictionary = {}
 
 static func _fonts() -> Dictionary:
 	if not _font_cache.is_empty():
+		_order_fallbacks()
 		return _font_cache
 	if ResourceLoader.exists(FONT_REGULAR) and ResourceLoader.exists(FONT_BOLD):
-		_font_cache = {"regular": load(FONT_REGULAR), "bold": load(FONT_BOLD)}
+		_font_cache = {"regular": load(FONT_REGULAR), "bold": load(FONT_BOLD), "extra": [], "extra_bold": []}
+		for path in [FONT_CHINESE, FONT_JAPANESE]:
+			if not ResourceLoader.exists(path):
+				continue
+			var font: Font = load(path)
+			_font_cache["extra"].append(font)
+			var heavy := FontVariation.new()  # only a regular weight is shipped: thicken it for bold text
+			heavy.base_font = font
+			heavy.variation_embolden = 0.6
+			_font_cache["extra_bold"].append(heavy)
+		_order_fallbacks()
 	else:
 		var system := SystemFont.new()
 		system.font_names = PackedStringArray(FALLBACK_FONT_NAMES)
@@ -226,6 +253,25 @@ static func _fonts() -> Dictionary:
 		embolden.variation_embolden = 0.7
 		_font_cache = {"regular": system, "bold": embolden}
 	return _font_cache
+
+
+static var _fallback_locale := "-"
+
+
+## Characters PT Serif lacks come from the fonts after it. Chinese and Japanese share most characters
+## but draw them differently, so the one matching the current language goes first.
+static func _order_fallbacks() -> void:
+	var locale := TranslationServer.get_locale()
+	if not _font_cache.has("extra") or locale == _fallback_locale:
+		return
+	_fallback_locale = locale
+	for pair in [["regular", "extra"], ["bold", "extra_bold"]]:
+		var chain: Array = (_font_cache[pair[1]] as Array).duplicate()
+		if locale.begins_with("ja") and chain.size() == 2:
+			chain.reverse()
+		var fallbacks: Array[Font] = []
+		fallbacks.assign(chain)
+		(_font_cache[pair[0]] as FontFile).fallbacks = fallbacks
 
 
 ## The bold text font (for numbers drawn on the map).

@@ -21,7 +21,7 @@ func _ready() -> void:
 	title.theme_type_variation = "TitleLabel"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var sub := Label.new()
-	sub.text = "Roll for the favour of the gods"
+	sub.text = tr("Roll for the favour of the gods")
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.modulate = Color(1, 1, 1, 0.85)
 	if art != null:

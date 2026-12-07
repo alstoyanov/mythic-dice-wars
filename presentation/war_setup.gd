@@ -67,7 +67,7 @@ static func step_bar(col: Control, current: int) -> HBoxContainer:
 		number.add_theme_color_override("font_color", Color("1d1712") if i == current else Color.WHITE)
 		dot.add_child(number)
 		var name_label := Label.new()
-		name_label.text = STEPS[i]
+		name_label.text = TranslationServer.translate(STEPS[i])
 		name_label.add_theme_font_size_override("font_size", 14)
 		name_label.modulate = Color.WHITE if i == current else Color(1, 1, 1, 0.55)
 		if i == current:
@@ -108,7 +108,7 @@ static func group(heading_text: String) -> VBoxContainer:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
 	var heading := Label.new()
-	heading.text = heading_text
+	heading.text = TranslationServer.translate(heading_text)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	heading.add_theme_color_override("font_color", UiTheme.current_palette()["accent"])
 	box.add_child(heading)
@@ -129,7 +129,7 @@ static func add_tile(box: VBoxContainer, picture: Control, caption: String, tip:
 	b.toggle_mode = true
 	b.button_group = group
 	b.focus_mode = Control.FOCUS_NONE
-	b.tooltip_text = tip
+	b.tooltip_text = TranslationServer.translate(tip)
 	b.button_pressed = pressed
 	b.set_meta("base", base)
 	var margin := MarginContainer.new()
@@ -147,7 +147,7 @@ static func add_tile(box: VBoxContainer, picture: Control, caption: String, tip:
 	inner.add_child(picture)
 	if caption != "":
 		var label := Label.new()
-		label.text = caption
+		label.text = TranslationServer.translate(caption)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.clip_text = true
 		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -205,8 +205,21 @@ static func size_tile(b: Button, s: float, tall: float = 1.0) -> void:
 		var font := label.get_theme_font("font")
 		var fs := clampi(roundi(CAPTION * s), 10, 21)
 		var room := base.x * s - 2.0 * m
-		while fs > 10 and font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+		var full := fs
+		while fs > 9 and font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
 			fs -= 1
+		# Too long even so (a long name in another language): on two lines, as large as its longest word fits.
+		var wrap := font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room and label.text.contains(" ")
+		if wrap:
+			fs = roundi(full * 0.85)
+			var longest := ""
+			for word in label.text.split(" "):
+				longest = word if word.length() > longest.length() else longest
+			while fs > 9 and font.get_string_size(longest, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+				fs -= 1
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wrap else TextServer.AUTOWRAP_OFF
+		label.max_lines_visible = 2 if wrap else -1
+		label.clip_text = not wrap  # (clipped, a wrapping label asks for no height and the picture takes it all)
 		label.add_theme_font_size_override("font_size", fs)
 
 

@@ -17,7 +17,7 @@ func _ready() -> void:
 	var col := Ui.centered_column(self, 10)
 	Ui.title(col, "Campaigns")
 	var note := Label.new()
-	note.text = "Each campaign is fought in the enemy's realm. Win it, and the defeated pantheon takes up the journey."
+	note.text = tr("Each campaign is fought in the enemy's realm. Win it, and the defeated pantheon takes up the journey.")
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.modulate = Color(1, 1, 1, 0.75)
 	col.add_child(note)
@@ -74,7 +74,7 @@ func _card(c: Dictionary) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
 	b.disabled = not open
-	b.tooltip_text = c["title"] if open else "Win \"%s\" to open this campaign." % CampaignCatalog.CAMPAIGNS[CampaignCatalog.index_of(id) - 1]["title"]
+	b.tooltip_text = tr(c["title"]) if open else tr("Win \"%s\" to open this campaign.") % tr(CampaignCatalog.CAMPAIGNS[CampaignCatalog.index_of(id) - 1]["title"])
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
 	box.offset_left = 12.0
@@ -108,10 +108,10 @@ func _card(c: Dictionary) -> Button:
 			dice_row.add_child(vs)
 	var title := _label(box, c["title"])
 	title.add_theme_color_override("font_color", UiTheme.current_palette()["accent"])
-	var who := _label(box, "%s against %s" % [GodCatalog.pantheon(c["player"])["name"], GodCatalog.pantheon(c["enemy"])["name"]])
+	var who := _label(box, tr("%s against %s") % [tr(GodCatalog.pantheon(c["player"])["name"]), tr(GodCatalog.pantheon(c["enemy"])["name"])])
 	var status := "Locked"
 	if open:
-		status = "Won" if won >= CampaignCatalog.BATTLES else ("%d / %d battles" % [won, CampaignCatalog.BATTLES] if won > 0 else "New")
+		status = "Won" if won >= CampaignCatalog.BATTLES else (tr("%d / %d battles") % [won, CampaignCatalog.BATTLES] if won > 0 else "New")
 	var state := _label(box, status)
 	state.modulate = Color(1, 1, 1, 0.75)
 	b.set_meta("dice", dice)
@@ -131,7 +131,7 @@ func _card(c: Dictionary) -> Button:
 
 func _label(parent: Control, t: String) -> Label:
 	var l := Label.new()
-	l.text = t
+	l.text = tr(t)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.clip_text = true

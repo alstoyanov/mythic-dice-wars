@@ -11,13 +11,14 @@ static var sfx_enabled: bool = true
 static var sfx_volume: float = 0.8  ## 0..1
 static var music_enabled: bool = true
 static var music_volume: float = 0.6  ## 0..1
+static var language: String = "en"  ## a code of Localization.LANGUAGES
 static var fullscreen: bool = false  ## Window mode; applied by the AppWindow autoload.
 static var anim_speed: int = 0  ## index into ANIM_SPEEDS (the computer's turns always run at least Fast)
 static var show_counts: bool = true  ## a number beside every stack of dice
 ## How long a battle's result stays on screen: seconds, or WAIT (until the player presses Continue).
 const WAIT := -1.0
 const HOLDS := [0.8, 1.8, 3.5, WAIT]
-const HOLD_NAMES := ["Brief", "Normal", "Long", "Until I press Continue"]
+const HOLD_NAMES := ["Brief", "Normal", "Long", "Until I continue"]
 static var battle_hold: int = 1  ## index into HOLDS, for the battles shown on the battle screen
 ## The computer's attacks (on the player or on each other) on the battle screen too; else only on the map:
 ## the arrow for MAP_BATTLE seconds, then the outcome.
@@ -59,6 +60,7 @@ static func ensure_loaded() -> void:
 		return
 	_loaded = true
 	mythic_rules = Array(Mechanics.available())
+	language = Localization.detect()  # until the player chooses one
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS_PATH) != OK:
 		return
@@ -67,6 +69,7 @@ static func ensure_loaded() -> void:
 	music_enabled = bool(cfg.get_value("audio", "music_enabled", music_enabled))
 	music_volume = clampf(float(cfg.get_value("audio", "music_volume", music_volume)), 0.0, 1.0)
 	fullscreen = bool(cfg.get_value("display", "fullscreen", fullscreen))
+	language = str(cfg.get_value("display", "language", language))
 	anim_speed = clampi(int(cfg.get_value("display", "anim_speed", anim_speed)), 0, ANIM_SPEEDS.size() - 1)
 	show_counts = bool(cfg.get_value("display", "show_counts", show_counts))
 	battle_hold = clampi(int(cfg.get_value("display", "battle_hold", battle_hold)), 0, HOLDS.size() - 1)
@@ -153,6 +156,7 @@ static func save() -> void:
 	cfg.set_value("audio", "music_enabled", music_enabled)
 	cfg.set_value("audio", "music_volume", music_volume)
 	cfg.set_value("display", "fullscreen", fullscreen)
+	cfg.set_value("display", "language", language)
 	cfg.set_value("display", "anim_speed", anim_speed)
 	cfg.set_value("display", "show_counts", show_counts)
 	cfg.set_value("display", "battle_hold", battle_hold)

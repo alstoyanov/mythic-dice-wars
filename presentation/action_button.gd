@@ -10,7 +10,7 @@ var _badge: Label
 
 
 func _init(tip: String, side: float = 52.0) -> void:
-	tooltip_text = tip
+	tooltip_text = tr(tip)
 	focus_mode = Control.FOCUS_NONE
 	custom_minimum_size = Vector2(side, side)
 	_pic = TextureRect.new()

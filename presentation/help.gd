@@ -38,7 +38,7 @@ func _ready() -> void:
 	var group := ButtonGroup.new()
 	for c in CHAPTERS.size():
 		var b := Button.new()
-		b.text = CHAPTERS[c]
+		b.text = tr(CHAPTERS[c])
 		b.custom_minimum_size.x = 96
 		b.toggle_mode = true
 		b.button_group = group
@@ -213,20 +213,20 @@ func _arrange(layout: Variant, s: float) -> void:
 func _build_pages() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var page := func(chapter: int, kind: HelpStage.Kind, title: String, text: String, extra: Dictionary = {}) -> void:
-		var p := {"chapter": chapter, "kind": kind, "title": title, "text": text}
+		var p := {"chapter": chapter, "kind": kind, "title": tr(title), "text": tr(text)}
 		p.merge(extra)
 		out.append(p)
 	page.call(0, HelpStage.Kind.GOAL, "Conquer the realm", "Take every land to win the war.")
 	page.call(0, HelpStage.Kind.ATTACK, "Attack", "Pick your land with 2 or more dice, then an enemy land next to it.\nAttack as often as you like, then end your turn.")
 	page.call(0, HelpStage.Kind.ROLL, "Roll", "Both sides roll all their dice. The higher total wins;\na tie goes to the defender.")
 	page.call(0, HelpStage.Kind.CONQUER, "Win or lose", "Win: all your dice but one move in.\nLose: your land keeps only 1 die.")
-	page.call(0, HelpStage.Kind.REINFORCE, "Reinforcements", "End your turn: a die for each land in your largest connected group.\nUp to %d on a land; the rest waits in your reserve." % MatchState.BASE_MAX_DICE)
+	page.call(0, HelpStage.Kind.REINFORCE, "Reinforcements", tr("End your turn: a die for each land in your largest connected group.\nUp to %d on a land; the rest waits in your reserve.") % MatchState.BASE_MAX_DICE)
 	page.call(0, HelpStage.Kind.TURN_ORDER, "Turn order", "Moving first is a big edge, so the later you move, the more dice you start with.\nThe Classic turn order (in New War) turns it off.")
 	page.call(0, HelpStage.Kind.FOG, "Fog of war", "With fog of war on, you see only your lands and their neighbours.\nConquer to see further.")
 	page.call(0, HelpStage.Kind.MAP, "The map", "Zoom with the wheel or a pinch, and drag to look around.\nPoint at a target to see your chance to win.")
 
 	var pan := GameSettings.pantheon
-	page.call(1, HelpStage.Kind.GODS, "Gods and favour", "Your first god helps from the start; the second wakes after %d conquests.\nBattles earn favour for miracles. Each god's powers: the Book of the Gods." \
+	page.call(1, HelpStage.Kind.GODS, "Gods and favour", tr("Your first god helps from the start; the second wakes after %d conquests.\nBattles earn favour for miracles. Each god's powers: the Book of the Gods.") \
 		% MatchState.AWAKEN_CONQUESTS, {"book": true})
 	for id in Mechanics.available():
 		page.call(1, HelpStage.Kind.SLIDES, Mechanics.NAMES[id], Mechanics.SUMMARY[id], {"slides": _slides(id, pan)})
@@ -244,7 +244,7 @@ func _slides(id: String, pan: String) -> Array:
 	match id:
 		Mechanics.SITES:
 			out.append({"path": HolySites.emblem_path(HolySites.TEMPLE, pan), "title": "Temple",
-				"text": "%d favour: +%d dice every turn" % [HolySites.BUILD_COST[HolySites.TEMPLE], HolySites.TEMPLE_REINFORCE]})
+				"text": tr("%d favour: +%d dice every turn") % [HolySites.BUILD_COST[HolySites.TEMPLE], HolySites.TEMPLE_REINFORCE]})
 			out.append({"path": HolySites.emblem_path(HolySites.ORACLE, pan), "title": "The Oracle",
 				"text": "under fog of war: its holder sees the whole map"})
 		Mechanics.OMENS:
@@ -254,20 +254,20 @@ func _slides(id: String, pan: String) -> Array:
 			var path := Heroes.portrait_path(pan)
 			out.append({"path": path, "title": Heroes.hero_name(pan), "text": "level 1: +1 to its stack's rolls"})
 			for k in Heroes.LEVEL_XP.size():
-				out.append({"path": path, "title": "Level %d" % (k + 2),
-					"text": "after %d victories: +%d" % [Heroes.LEVEL_XP[k], k + 2]})
+				out.append({"path": path, "title": tr("Level %d") % (k + 2),
+					"text": tr("after %d victories: +%d") % [Heroes.LEVEL_XP[k], k + 2]})
 		Mechanics.RITES:
 			for r in Rites.RITES:
 				out.append({"path": "res://assets/rites/%s/%d.png" % [r["branch"], RitesOverlay.ICON_INDEX.get(str(r["id"]).get_slice("_", 1), 1)],
-					"title": r["name"], "text": "%d favour: %s" % [Rites.cost(r["id"]), r["text"]]})
+					"title": r["name"], "text": tr("%d favour: %s") % [Rites.cost(r["id"]), tr(r["text"])]})
 		Mechanics.AGES:
 			var names: Array = Ages.NAMES.get(pan, Ages.NAMES["greek"])
-			var rules: Array = Array(Ages.RULES) + ["stacks of %d or more lose %d" % [Ages.FLOOD_MIN, Ages.FLOOD_LOSS],
+			var rules: Array = Array(Ages.RULES) + [tr("stacks of %d or more lose %d") % [Ages.FLOOD_MIN, Ages.FLOOD_LOSS],
 				"the calendar ends: the most land wins"]
 			for k in 6:
 				out.append({"path": "res://assets/ages/%s/%d.png" % [pan, k + 1], "title": names[k], "text": rules[k]})
 		Mechanics.FORGE:
 			for kind in Forge.KINDS:
 				out.append({"path": RealmView.forged_die_path(pan, kind), "title": Forge.NAMES[kind],
-					"text": "%d favour: %s" % [Forge.COST, Forge.TEXT[kind]]})
+					"text": tr("%d favour: %s") % [Forge.COST, tr(Forge.TEXT[kind])]})
 	return out

@@ -4,6 +4,7 @@ extends Node
 ##     [--screens=new_war,god_book] (only these; a list without game_screen skips the war's pictures) [--players=8]
 ##     [--campaign=long_winter[:<battle 1-6>]] (the campaign screen shows it, the war is its battle)
 ##     [--rules=classic|gods|mythic|sites,heroes,...] (Classic: no gods; gods: Mythic without mechanics) [--map=small|medium|large|epic]
+##     [--lang=de] (a code of Localization.LANGUAGES; not saved to the settings)
 ## Also a smoke test: a script error on any screen shows in the output.
 
 const SCREENS := ["splash", "main_menu", "new_war", "new_war_rules", "new_war_pantheon", "god_select", "god_book", "account", "settings", "help", "campaigns",
@@ -51,6 +52,10 @@ func _run() -> void:
 		elif arg.begins_with("--map="):
 			GameSettings.ensure_loaded()
 			GameSettings.map_size = arg.get_slice("=", 1)
+		elif arg.begins_with("--lang="):
+			GameSettings.ensure_loaded()
+			GameSettings.language = arg.get_slice("=", 1)
+			Localization.apply(GameSettings.language)
 	DirAccess.make_dir_recursive_absolute(out)
 	GameSettings.ensure_loaded()
 	GameSettings.battle_hold = 1  # results shown for a moment, never waiting (except below)

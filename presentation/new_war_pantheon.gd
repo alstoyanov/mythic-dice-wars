@@ -22,7 +22,7 @@ func _ready() -> void:
 	for p in GodCatalog.PANTHEONS:
 		var id: String = p["id"]
 		var b := WarSetup.add_tile(_pantheons, WarPicture.new(WarPicture.Kind.PANTHEON, 0, id), p["name"],
-			"%s: %s" % [p["name"], _gods_text(id)], TILE, group, GameSettings.pantheon == id, func() -> void:
+			"%s: %s" % [tr(p["name"]), _gods_text(id)], TILE, group, GameSettings.pantheon == id, func() -> void:
 				if GameSettings.pantheon != id:
 					GameSettings.set_pantheon(id)
 					Ui.retheme(self, _backdrop)
@@ -40,13 +40,13 @@ func _ready() -> void:
 static func _gods_text(pantheon: String) -> String:
 	var names: Array[String] = []
 	for g in GodCatalog.gods_of(pantheon, GodCatalog.PRIMARY) + GodCatalog.gods_of(pantheon, GodCatalog.SECONDARY):
-		names.append(g["name"])
-	return ", ".join(names.slice(0, names.size() - 1)) + " and " + names[-1]
+		names.append(TranslationServer.translate(g["name"]))
+	return TranslationServer.translate("%s and %s") % [", ".join(names.slice(0, names.size() - 1)), names[-1]]
 
 
 func _show_note(id: String) -> void:
 	var p := GodCatalog.pantheon(id)
-	_note.text = "%s, home of the %s gods: %s." % [p["realm"], p["name"], _gods_text(id)]
+	_note.text = tr("%s, home of the %s gods: %s.") % [tr(p["realm"]), tr(p["name"]), _gods_text(id)]
 
 
 func _fit() -> void:

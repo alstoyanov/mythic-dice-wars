@@ -22,7 +22,7 @@ func _ready() -> void:
 	var group := ButtonGroup.new()
 	for n in range(1, 8):
 		WarSetup.add_tile(rivals, WarPicture.new(WarPicture.Kind.RIVALS, n), "%d" % n,
-			"You and %d %s" % [n, "rival" if n == 1 else "rivals"], Vector2(74, 92), group,
+			(tr("You and 1 rival") if n == 1 else tr("You and %d rivals") % n), Vector2(74, 92), group,
 			GameSettings.players == n + 1, func() -> void: GameSettings.players = n + 1)
 	_groups.append(rivals)
 
@@ -44,8 +44,8 @@ func _ready() -> void:
 		var count: int = MapGenerator.SIZES[key]
 		var map := MiniRealm.new(GameSettings.grid, count, 5, false, 7 + i)
 		_maps.append(map)
-		WarSetup.add_tile(sizes, map, key.capitalize(), "%s: %d territories%s" % [key.capitalize(), count,
-				" (more than the screen shows at once)" if key == "epic" else ""],
+		WarSetup.add_tile(sizes, map, key.capitalize(), tr("%s: %d territories") % [tr(key.capitalize()), count] +
+				(" " + tr("(more than the screen shows at once)") if key == "epic" else ""),
 			Vector2(118, 92), group, GameSettings.map_size == key, func() -> void: GameSettings.map_size = key)
 	_groups.append(sizes)
 

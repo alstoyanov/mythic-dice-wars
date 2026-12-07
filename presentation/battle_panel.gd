@@ -181,7 +181,7 @@ func play(result: Dictionary, state: MatchState, speed: float) -> void:
 	after.add_theme_constant_override("separation", 0)
 	foot.add_child(after)
 	_continue = Button.new()
-	_continue.text = "Continue"
+	_continue.text = tr("Continue")
 	_continue.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_continue.custom_minimum_size = Vector2(180, 44)
 	_continue.modulate.a = 0.0
@@ -236,7 +236,8 @@ func play(result: Dictionary, state: MatchState, speed: float) -> void:
 				_mark_champion(r, champions[i], v, state.players[sides[i][0]])
 		var notes: Array = sides[i][5].duplicate()
 		if not rerolled.has(true):  # say so when a reroll rule had nothing to do
-			notes = notes.map(func(n: String) -> String: return n + " (no 1s this time)" if n.ends_with("1s rolled again") else n)
+			var again := tr("%s: 1s rolled again").get_slice("%s", 1)  # the note's words after the source's name
+			notes = notes.map(func(n: String) -> String: return n + tr(" (no 1s this time)") if n.ends_with(again) else n)
 		chips[i] = _fill_breakdown(breakdowns[i], sides[i][1], sides[i][3], notes, big * fits[i], state, state.players[sides[i][0]])
 		running[i] = _sum_rolls(sides[i][1])
 		totals[i].text = str(running[i])
@@ -267,7 +268,7 @@ func play(result: Dictionary, state: MatchState, speed: float) -> void:
 	var winner := 0 if won else 1
 	totals[winner].add_theme_color_override("font_color", GOLD)
 	totals[1 - winner].add_theme_color_override("font_color", Color(0.75, 0.75, 0.78))
-	verdict.text = "Conquered!" if won else "Repelled!"
+	verdict.text = tr("Conquered!") if won else tr("Repelled!")
 	verdict.add_theme_color_override("font_color", GOLD if won else Color(0.85, 0.9, 1.0))
 	verdict.pivot_offset = Vector2(foot.size.x / 2.0, 24.0)
 	verdict.scale = Vector2(0.6, 0.6)
@@ -317,7 +318,7 @@ static func _breakdown_height(notes: int, chips: int, big: float) -> float:
 ## Returns the chips: [[row, value], ...].
 func _fill_breakdown(box: VBoxContainer, rolls: Array, mods: Array, notes: Array, big: float, state: MatchState,
 		player: MatchState.PlayerState) -> Array:
-	_line(box, "%d  from the dice" % _sum_rolls(rolls), Color(1, 1, 1, 0.9), roundi(18 * big))
+	_line(box, tr("%d  from the dice") % _sum_rolls(rolls), Color(1, 1, 1, 0.9), roundi(18 * big))
 	var out: Array = []
 	for m in mods:
 		var row := HBoxContainer.new()
@@ -366,23 +367,21 @@ static func _sum_rolls(rolls: Array) -> int:
 
 ## The emblem of a bonus's source (MatchState.attack_modifiers' names): a god's portrait, an omen's, an age's, a rite's, the Sanctuary's, the hero's; null if it has none.
 static func _source_icon(label: String, state: MatchState, player: MatchState.PlayerState) -> Texture2D:
-	if label.begins_with("Omen · "):
-		for o in Omens.OMENS:
-			if label.begins_with("Omen · " + str(o["name"])):
-				return _tex("res://assets/omens/%s.png" % o["id"])
-	if label.begins_with("Rite · "):
-		for r in Rites.RITES:
-			if label.begins_with("Rite · " + str(r["name"])):
-				return _tex("res://assets/rites/%s/%d.png" % [r["branch"], RitesOverlay.ICON_INDEX.get(str(r["id"]).get_slice("_", 1), 1)])
-	if label.contains("(hero, level"):
+	var t := func(key: String) -> String: return TranslationServer.translate(key)
+	for o in Omens.OMENS:
+		if label.begins_with(t.call("Omen · %s") % t.call(str(o["name"]))):
+			return _tex("res://assets/omens/%s.png" % o["id"])
+	for r in Rites.RITES:
+		if label.begins_with(t.call("Rite · %s") % t.call(str(r["name"]))):
+			return _tex("res://assets/rites/%s/%d.png" % [r["branch"], RitesOverlay.ICON_INDEX.get(str(r["id"]).get_slice("_", 1), 1)])
+	if label == t.call("%s (hero, level %d)") % [Heroes.hero_name(player.pantheon), player.hero_level]:
 		return RealmView.hero_token(player.pantheon)
-	var ages: Array = Ages.NAMES.get(state.look, Ages.NAMES["mayan"])
 	for i in 4:
-		if label.begins_with(str(ages[i])):
+		if label.begins_with(Ages.age_name(i, state.look)):
 			return _tex("res://assets/ages/%s/%d.png" % [state.look if Ages.NAMES.has(state.look) else "mayan", i + 1])
 	for god_id in [player.primary, player.secondary]:
 		var g := GodCatalog.god(god_id)
-		if not g.is_empty() and label.begins_with(str(g["name"]) + " · "):
+		if not g.is_empty() and label.begins_with(t.call("%s · %s") % [t.call(str(g["name"])), ""]):
 			return _tex(GodCatalog.portrait_path(god_id))
 	return null
 
@@ -424,7 +423,7 @@ func _mark_reroll(r: TextureRect, notes: Array) -> void:
 	was.position = Vector2(-6, -r.size.x * 0.32)
 	was.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	r.add_child(was)
-	r.tooltip_text = "Rolled a 1, rolled again. " + " ".join(notes)
+	r.tooltip_text = tr("Rolled a 1, rolled again.") + " " + " ".join(notes)
 
 
 ## The champion die (MECHANICS.md §8): a frame in its colour, and its value when its face cannot show
@@ -454,9 +453,9 @@ func _mark_champion(r: TextureRect, kind: String, value: int, owner: MatchState.
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	r.add_child(tag)
 	if kind == Forge.HERO:
-		r.tooltip_text = "%s leads this stack: +%d to its total." % [Heroes.hero_name(owner.pantheon), owner.hero_level]
+		r.tooltip_text = tr("%s leads this stack: +%d to its total.") % [Heroes.hero_name(owner.pantheon), owner.hero_level]
 	else:
-		r.tooltip_text = "%s (%s): rolled %d." % [Forge.NAMES[kind], Forge.TEXT[kind], value]
+		r.tooltip_text = tr("%s (%s): rolled %d.") % [tr(Forge.NAMES[kind]), tr(Forge.TEXT[kind]), value]
 
 
 func _die(side: float, skin: String) -> TextureRect:

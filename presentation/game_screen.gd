@@ -109,7 +109,7 @@ func _new_match() -> void:
 	var realm := MapGenerator.generate(rng.randi(), MapGenerator.SIZES[GameSettings.map_size], aspect, GameSettings.grid)
 	# Classic: no gods for anyone; the pantheons still give the dice and the rivals' names.
 	var gods := GameSettings.gods_on()
-	var defs: Array = [{"name": "You", "pantheon": GameSettings.pantheon, "primary": GameSettings.primary if gods else "",
+	var defs: Array = [{"name": tr("You"), "pantheon": GameSettings.pantheon, "primary": GameSettings.primary if gods else "",
 		"secondary": GameSettings.secondary if gods else "", "is_ai": false}]
 	# Opponents: other pantheons first, every god at most once.
 	var pantheons: Array = []
@@ -123,11 +123,11 @@ func _new_match() -> void:
 		var prim := _pick_god(pan, GodCatalog.PRIMARY, used)
 		var sec := _pick_god(pan, GodCatalog.SECONDARY, used)
 		if not gods:
-			var rival := str(GodCatalog.pantheon(pan)["name"])
+			var rival := tr(str(GodCatalog.pantheon(pan)["name"]))
 			defs.append({"name": rival if i < pantheons.size() else "%s %d" % [rival, i / pantheons.size() + 1],
 				"pantheon": pan, "primary": "", "secondary": "", "is_ai": true, "ai_level": GameSettings.ai_level})
 			continue
-		defs.append({"name": GodCatalog.god(prim)["name"], "pantheon": pan, "primary": prim, "secondary": sec,
+		defs.append({"name": tr(GodCatalog.god(prim)["name"]), "pantheon": pan, "primary": prim, "secondary": sec,
 			"is_ai": true, "ai_level": GameSettings.ai_level})
 	state = MatchState.create(realm, defs, rng, GameSettings.awakening, GameSettings.head_start, PackedInt32Array(),
 		GameSettings.war_rules(), GameSettings.fog)
@@ -212,10 +212,10 @@ func _build_ui() -> void:
 	Looks.warm_towers(state.players.map(func(p: MatchState.PlayerState) -> String: return p.pantheon))
 	var me := state.players[human]
 	if me.primary != "" and me.secondary != "":
-		_gods_text = "%s — %s   ·   %s — %s" % [GodCatalog.god(me.primary)["name"], GodCatalog.god(me.primary)["boon_name"],
-			GodCatalog.god(me.secondary)["name"], GodCatalog.god(me.secondary)["boon_name"]]
+		_gods_text = "%s — %s   ·   %s — %s" % [tr(GodCatalog.god(me.primary)["name"]), tr(GodCatalog.god(me.primary)["boon_name"]),
+			tr(GodCatalog.god(me.secondary)["name"]), tr(GodCatalog.god(me.secondary)["boon_name"])]
 	else:
-		_gods_text = "Classic war: dice and land, no gods"
+		_gods_text = tr("Classic war: dice and land, no gods")
 	_gods_line.text = _gods_text
 
 	# The buttons, as pictures in groups: the miracles; building, the rites, the forge and the hero; the views; then
@@ -228,29 +228,29 @@ func _build_ui() -> void:
 			or state.has_rule(Mechanics.HEROES):
 		var myth := _layout.add_group()
 		if state.has_rule(Mechanics.SITES):
-			_build_button = _action(myth, "Build: raise a Temple on a sacred ground of yours (+%d reinforcement dice every turn). The number: its cost in favour." % HolySites.TEMPLE_REINFORCE,
+			_build_button = _action(myth, tr("Build: raise a Temple on a sacred ground of yours (+%d reinforcement dice every turn). The number: its cost in favour.") % HolySites.TEMPLE_REINFORCE,
 				_on_build, TerritoryCard.site_art(state.look, HolySites.TEMPLE))
 		if state.has_rule(Mechanics.RITES):
-			_rites_button = _action(myth, "Rites: permanent powers bought with favour", _show_rites, Looks.icon("favour"))
+			_rites_button = _action(myth, tr("Rites: permanent powers bought with favour"), _show_rites, Looks.icon("favour"))
 		if state.has_rule(Mechanics.FORGE):
-			_forge_button = _action(myth, "Forge: put a champion die on one of your stacks (the number: its cost in favour)",
+			_forge_button = _action(myth, tr("Forge: put a champion die on one of your stacks (the number: its cost in favour)"),
 				_on_forge, load(RealmView.forged_die_path(me.pantheon, Forge.BRONZE)) if ResourceLoader.exists(RealmView.forged_die_path(me.pantheon, Forge.BRONZE)) else null)
 		if state.has_rule(Mechanics.HEROES):
-			_hero_button = _action(myth, "%s %s takes command of a neighbouring stack (once a turn; the number: the level)" % [
-				Heroes.hero_name(me.pantheon), Heroes.hero(me.pantheon).get("title", "")], _on_march, RealmView.hero_token(me.pantheon))
+			_hero_button = _action(myth, tr("%s %s takes command of a neighbouring stack (once a turn; the number: the level)") % [
+				Heroes.hero_name(me.pantheon), tr(Heroes.hero(me.pantheon).get("title", ""))], _on_march, RealmView.hero_token(me.pantheon))
 	var views := _layout.add_group()
 	# On a phone the player list does not fit beside the board: it opens full-screen instead.
-	var players := _action(views, "Players: every player, their lands, dice and gods", _show_players, null)
+	var players := _action(views, tr("Players: every player, their lands, dice and gods"), _show_players, null)
 	players.set_glyph(IconButton.Icon.PLAYERS)
 	_players.god_pressed.connect(_show_god)
-	_recenter = _action(views, "Re-centre the map. Zoom: mouse wheel or pinch; pan: drag." + (
-		" Switches between the whole island and your capital." if _epic else ""), _on_recenter, null)
+	_recenter = _action(views, tr("Re-centre the map: between the whole island and your capital. Zoom: mouse wheel or pinch; pan: drag.")
+		if _epic else tr("Re-centre the map. Zoom: mouse wheel or pinch; pan: drag."), _on_recenter, null)
 	_recenter.set_glyph(IconButton.Icon.FOCUS)
 	Ui.on_resize(players, func() -> void: players.visible = not _layout.side_panel_shown())
-	_end_turn = _layout.add_button("End turn", _on_end_turn)
+	_end_turn = _layout.add_button(tr("End turn"), _on_end_turn)
 	_icon(_end_turn, "end_turn")
 	_end_turn.custom_minimum_size = Vector2(150, 52)
-	var leave := ActionButton.new("Leave the war", 40.0)
+	var leave := ActionButton.new(tr("Leave the war"), 40.0)
 	leave.set_glyph(IconButton.Icon.BACK)
 	leave.pressed.connect(_leave)
 	_layout.corner_left.add_child(leave)
@@ -291,8 +291,8 @@ func _begin_turn() -> void:
 		_run_ai_turn()
 	else:
 		var left := state.attacks_left(human)
-		_say(_head_start_note() + "Your turn. Choose one of your territories with 2 or more dice, then a neighbour to attack."
-			+ (" (%d attacks this turn.)" % left if left >= 0 else ""))
+		_say(_head_start_note() + tr("Your turn. Choose one of your territories with 2 or more dice, then a neighbour to attack.")
+			+ (" " + tr("(%d attacks this turn.)") % left if left >= 0 else ""))
 		_offer_tips()
 
 
@@ -305,16 +305,10 @@ func _head_start_note() -> String:
 	for p in state.players:
 		given += p.head_start
 	if given == 0:
-		return "You move %s of %d (classic order, no head start). " % [_ordinal(human + 1), n]
+		return tr("You move as number %d of %d (classic order, no head start).") % [human + 1, n] + " "
 	if human == 0:
-		return "You move first, so your rivals got a head start of extra dice. "
-	return "You move %s of %d, so you got a head start of %d dice. " % [_ordinal(human + 1), n, state.players[human].head_start]
-
-
-static func _ordinal(k: int) -> String:
-	if k % 100 in [11, 12, 13]:
-		return "%dth" % k
-	return "%d%s" % [k, {1: "st", 2: "nd", 3: "rd"}.get(k % 10, "th")]
+		return tr("You move first, so your rivals got a head start of extra dice.") + " "
+	return tr("You move as number %d of %d, so you got a head start of %d dice.") % [human + 1, n, state.players[human].head_start] + " "
 
 
 func _run_ai_turn() -> void:
@@ -322,7 +316,7 @@ func _run_ai_turn() -> void:
 	_update_hud()
 	var speed := maxf(GameSettings.animation_factor(), 2.0)
 	var p := state.players[state.current]
-	_say("%s is moving…" % p.name)
+	_say(tr("%s is moving…") % p.name)
 	await get_tree().create_timer(0.35 / speed).timeout
 	var guard := 0
 	while guard < 240 and not _over:
@@ -379,7 +373,7 @@ func _show_battle(result: Dictionary, speed: float, seen: bool) -> void:
 		if hold != GameSettings.WAIT and not involves_player:
 			hold /= speed  # battles between rivals follow the animation speed
 		if hold == GameSettings.WAIT and involves_player:
-			_say("Press Continue (or click anywhere, Enter or Space).")
+			_say(tr("Press Continue (or click anywhere, Enter or Space)."))
 		elif hold == GameSettings.WAIT:
 			hold = GameSettings.HOLDS[0] / speed  # no waiting on battles between rivals
 		await _battle.hold(hold)
@@ -408,11 +402,11 @@ func _show_battle(result: Dictionary, speed: float, seen: bool) -> void:
 	if result["awakened"]:  # the gods are no secret, even in the fog
 		var a := state.players[result["attacker"]]
 		_view.play_fx("motes", to, 1.2, 80.0, 20.0)
-		await _show_banner("%s awakens for %s!" % [GodCatalog.god(a.secondary)["name"], a.name], speed)
+		await _show_banner(tr("%s awakens for %s!") % [tr(GodCatalog.god(a.secondary)["name"]), a.name], speed)
 	await _show_events(result.get("events", []), seen or involves_player, to, speed)
 	if result["eliminated"] >= 0:
 		var fallen := state.players[result["eliminated"]]
-		await _show_banner("%s has fallen" % fallen.name, speed)
+		await _show_banner(tr("%s has fallen") % fallen.name, speed)
 
 
 ## What a battle did to the mythic mechanics: a hero's level or fall, a forged die lost, the Oracle taken or
@@ -424,24 +418,24 @@ func _show_events(events: Array, seen: bool, at: int, speed: float) -> void:
 			"hero_level":
 				var t := state.hero_at(who.index)
 				if seen and t >= 0:
-					_view.float_text(t, "%s: level %d" % [Heroes.hero_name(who.pantheon), e["level"]], Color(1.0, 0.85, 0.4), 1.6)
+					_view.float_text(t, tr("%s: level %d") % [Heroes.hero_name(who.pantheon), e["level"]], Color(1.0, 0.85, 0.4), 1.6)
 					_view.play_fx("motes", t, 1.0, 60.0, 18.0)
 			"hero_fell":
 				if seen:
-					await _show_banner("%s falls" % Heroes.hero_name(who.pantheon), speed)
+					await _show_banner(tr("%s falls") % Heroes.hero_name(who.pantheon), speed)
 			"forged_lost":
 				if seen:
-					_view.float_text(at, "%s destroyed" % Forge.NAMES[e["kind"]], Color(1.0, 0.6, 0.5), 1.4)
+					_view.float_text(at, tr("%s destroyed") % tr(Forge.NAMES[e["kind"]]), Color(1.0, 0.6, 0.5), 1.4)
 			"site_taken":
 				if seen or who.index == human or int(e["from_player"]) == human:
-					await _show_banner("%s takes %s" % [who.name, HolySites.site_name(e["kind"], state.look)], speed, 1.0, "",
-						_sentence(HolySites.RULES[e["kind"]]))
+					await _show_banner(tr("%s takes %s") % [who.name, HolySites.site_name(e["kind"], state.look)], speed, 1.0, "",
+						_sentence(tr(HolySites.RULES[e["kind"]])))
 			"site_razed":
 				if seen:
 					_view.play_fx("dust", at, 1.0, 70.0, 12.0)
-					_view.float_text(at, "%s razed" % HolySites.site_name(e["kind"], state.look), Color(1.0, 0.75, 0.5), 1.6)
+					_view.float_text(at, tr("%s razed") % HolySites.site_name(e["kind"], state.look), Color(1.0, 0.75, 0.5), 1.6)
 				if int(e["from_player"]) == human:
-					_say("%s razed %s. Win the land back to build it again." % [who.name, HolySites.site_name(e["kind"], state.look)])
+					_say(tr("%s razed %s. Win the land back to build it again.") % [who.name, HolySites.site_name(e["kind"], state.look)])
 
 
 ## "its holder sees the whole map" -> "Its holder sees the whole map."
@@ -471,12 +465,12 @@ func _show_cast(r: Dictionary, caster: int, speed: float) -> void:
 		"ward":
 			_view.play_fx("ward_dome", target, 0.9, 46.0, 12.0)
 	_view.refresh()
-	var text: String = ("%+d" % r["change"]) if r["kind"] != "ward" else "Ward"
+	var text: String = ("%+d" % r["change"]) if r["kind"] != "ward" else tr("Ward")
 	_view.float_text(target, text, colors[r["kind"]])
 	if str(r["god"]).begins_with(Rites.MIRACLE_PREFIX):
-		_say("%s invokes the rite %s." %[state.players[caster].name, _miracle_label(r["god"])])
+		_say(tr("%s invokes the rite %s.") % [state.players[caster].name, _miracle_label(r["god"])])
 	else:
-		_say("%s calls on %s: %s." % [state.players[caster].name, g["name"], g["boon_name"]])
+		_say(tr("%s calls on %s: %s.") % [state.players[caster].name, tr(g["name"]), tr(g["boon_name"])])
 	_update_hud()
 	await get_tree().create_timer(0.8 / speed).timeout
 
@@ -491,10 +485,10 @@ func _show_rite(r: Dictionary, speed: float) -> void:
 	var p := state.players[r["player"]]
 	var rite := Rites.rite(r["rite"])
 	Sound.play("miracle")
-	_say("%s performs a rite: %s (%s)." % [p.name, rite["name"], rite["text"]])
+	_say(tr("%s performs a rite: %s (%s).") % [p.name, tr(rite["name"]), tr(rite["text"])])
 	_update_hud()
 	if r.get("awakened", false):
-		await _show_banner("%s awakens for %s!" % [GodCatalog.god(p.secondary)["name"], p.name], speed)
+		await _show_banner(tr("%s awakens for %s!") % [tr(GodCatalog.god(p.secondary)["name"]), p.name], speed)
 	await get_tree().create_timer(0.7 / speed).timeout
 
 
@@ -506,8 +500,8 @@ func _show_forge(r: Dictionary, speed: float) -> void:
 		Sound.play("miracle")
 		_view.flash(t, _forge_color(r["kind"]), 0.8 / speed)
 		_view.play_fx("motes", t, 0.9, 50.0, 14.0)
-		_view.float_text(t, Forge.NAMES[r["kind"]], _forge_color(r["kind"]), 1.3)
-	_say("%s forges a %s." % [p.name, Forge.NAMES[r["kind"]].to_lower()])
+		_view.float_text(t, tr(Forge.NAMES[r["kind"]]), _forge_color(r["kind"]), 1.3)
+	_say(tr("%s forges a die: %s.") % [p.name, tr(Forge.NAMES[r["kind"]])])
 	_view.refresh()
 	_update_hud()
 	await get_tree().create_timer(0.6 / speed).timeout
@@ -526,13 +520,12 @@ func _show_build(r: Dictionary, speed: float) -> void:
 	_update_hud()
 	if r["player"] == human:
 		_card.show_for(state, t, state.look)
-	_say("%s %s %s." % [p.name, "build" if r["player"] == human else "builds", site])
+	_say(tr("You build %s.") % site if r["player"] == human else tr("%s builds %s.") % [p.name, site])
 	if _view.is_seen(t) or r["player"] == human:
 		Sound.play("miracle")
 		_view.flash(t, Color(1.0, 0.88, 0.55), 0.9 / speed)
 		_view.play_fx("motes", t, 1.2, 70.0, 22.0)
-		await _show_banner(site, speed, 0.8, "", "%s %s the %s: %s." % [p.name, "build" if r["player"] == human else "builds",
-			HolySites.KIND_NAMES[r["kind"]], HolySites.RULES[r["kind"]]])
+		await _show_banner(site, speed, 0.8, "", _sentence(tr(HolySites.RULES[r["kind"]])))
 
 
 ## A hero's march (`state` is already after it).
@@ -578,10 +571,10 @@ func _show_end_turn(r: Dictionary, speed: float) -> void:
 						if _view.is_seen(t):
 							_view.float_text(t, "+%d" % e["poured"][p][t], Color(0.75, 1.0, 0.7), 1.0)
 				_view.refresh()
-				_say("%s: %s." % [Ages.age_name(e["age"], state.look), Ages.RULES[e["age"]]])
+				_say("%s: %s." % [Ages.age_name(e["age"], state.look), tr(Ages.RULES[e["age"]])])
 				_update_hud()
 				await _show_banner(Ages.age_name(e["age"], state.look), speed, 2.4, _age_art(int(e["age"]) + 1),
-					"A new age for everyone: " + Ages.RULES[e["age"]])
+					tr("A new age for everyone: %s") % tr(Ages.RULES[e["age"]]))
 			"flood":
 				for t in e["losses"]:
 					if _view.is_seen(t):
@@ -589,17 +582,17 @@ func _show_end_turn(r: Dictionary, speed: float) -> void:
 						_view.float_text(t, "-%d" % e["losses"][t], Color(0.55, 0.75, 1.0), 1.6)
 						_view.play_fx("crumble", t, 0.6, 30.0, 12.0)
 				_view.refresh()
-				_say("%s: every stack of %d dice or more loses %d." % [Ages.flood_name(state.look), Ages.FLOOD_MIN, Ages.FLOOD_LOSS])
+				_say(tr("%s: every stack of %d dice or more loses %d.") % [Ages.flood_name(state.look), Ages.FLOOD_MIN, Ages.FLOOD_LOSS])
 				await _show_banner(Ages.flood_name(state.look), speed, 2.4, _age_art(5),
-					"The waters rise: every stack of %d dice or more loses %d" % [Ages.FLOOD_MIN, Ages.FLOOD_LOSS])
+					tr("The waters rise: every stack of %d dice or more loses %d") % [Ages.FLOOD_MIN, Ages.FLOOD_LOSS])
 			"omen":
 				var o := Omens.omen(e["omen"])
 				_update_hud()
 				if o["id"] != "clear":
-					await _show_banner("Omen: %s" % o["name"], speed, 1.6, "res://assets/omens/%s.png" % o["id"],
-						"This round, for everyone: %s" % o["text"])
+					await _show_banner(tr("Omen: %s") % tr(o["name"]), speed, 1.6, "res://assets/omens/%s.png" % o["id"],
+						tr("This round, for everyone: %s") % tr(o["text"]))
 			"calendar_end":
-				await _show_banner(Ages.end_name(state.look), speed, 2.4, _age_art(6), "The calendar ends: the most territories wins")
+				await _show_banner(Ages.end_name(state.look), speed, 2.4, _age_art(6), tr("The calendar ends: the most territories wins"))
 	if not r.get("events", []).is_empty():
 		_update_hud()
 
@@ -622,26 +615,26 @@ func _check_end() -> bool:
 		_campaign_end(w == human)
 		return true
 	_layout.add_button("New war", func() -> void: get_tree().change_scene_to_file("res://presentation/game_screen.tscn"))
-	_layout.add_button("Main menu", _leave)
+	_layout.add_button(tr("Main menu"), _leave)
 	var calendar := state.decided_winner >= 0
 	if w == human:
 		Sound.play_later("win", 0.4)
 		if calendar:
-			_end.play_win("Victory!", "%s: you hold the most land." % Ages.end_name(state.look))
-			_say("The calendar ended after %d rounds with you ahead." % (state.round_number - 1))
+			_end.play_win(tr("Victory!"), tr("%s: you hold the most land.") % Ages.end_name(state.look))
+			_say(tr("The calendar ended after %d rounds with you ahead.") % (state.round_number - 1))
 		else:
-			_end.play_win("Victory!", "The realm kneels before %s." % GodCatalog.god(state.players[human].primary)["name"]
-				if state.players[human].primary != "" else "The whole realm is yours.")
-			_say("You conquered the realm in %d rounds." % state.round_number)
+			_end.play_win(tr("Victory!"), tr("The realm kneels before %s.") % tr(GodCatalog.god(state.players[human].primary)["name"])
+				if state.players[human].primary != "" else tr("The whole realm is yours."))
+			_say(tr("You conquered the realm in %d rounds.") % state.round_number)
 	else:
 		Sound.play_later("lose", 0.4)
-		var by := state.players[w].name if w >= 0 else "your rivals"
+		var by := state.players[w].name if w >= 0 else tr("your rivals")
 		if calendar and not human_out:
-			_end.play_lose("Defeat", "%s crowns %s, who holds the most land." % [Ages.end_name(state.look), by])
-			_say("The calendar ended with %s ahead." % by)
+			_end.play_lose(tr("Defeat"), tr("%s crowns %s, who holds the most land.") % [Ages.end_name(state.look), by])
+			_say(tr("The calendar ended with %s ahead.") % by)
 		else:
-			_end.play_lose("Defeat", "Your pantheon has fallen to %s." % by)
-			_say("Your last territory has fallen.")
+			_end.play_lose(tr("Defeat"), tr("Your pantheon has fallen to %s.") % by)
+			_say(tr("Your last territory has fallen."))
 	return true
 
 
@@ -652,23 +645,23 @@ func _campaign_end(won: bool) -> void:
 	if won:
 		CampaignProgress.record_victory()
 		Sound.play_later("win", 0.4)
-		_end.play_win("Victory!", b["name"])
+		_end.play_win(tr("Victory!"), b["name"])
 		if state.decided_winner >= 0:
-			_say("%s: you held the most land, and %s is won." % [Ages.end_name(state.look), b["name"]])
+			_say(tr("%s: you held the most land, and %s is won.") % [Ages.end_name(state.look), b["name"]])
 		else:
-			_say("You won %s in %d rounds." % [b["name"], state.round_number])
-		var go := _layout.add_button("Continue", _to_campaign)
+			_say(tr("You won %s in %d rounds.") % [b["name"], state.round_number])
+		var go := _layout.add_button(tr("Continue"), _to_campaign)
 		go.custom_minimum_size.x = 150
 	else:
 		Sound.play_later("lose", 0.4)
-		_end.play_lose("Defeat", b["name"])
+		_end.play_lose(tr("Defeat"), b["name"])
 		if state.decided_winner >= 0 and not state.players[human].eliminated:
-			_say("%s crowned %s. The board stays the same; the lands and dice are dealt again." % [
+			_say(tr("%s crowned %s. The board stays the same; the lands and dice are dealt again.") % [
 				Ages.end_name(state.look), state.players[state.decided_winner].name])
 		else:
-			_say("Your last territory has fallen. The board stays the same; the lands and dice are dealt again.")
-		_layout.add_button("Try again", func() -> void: get_tree().change_scene_to_file("res://presentation/game_screen.tscn"))
-		_layout.add_button("Campaign", _to_campaign)
+			_say(tr("Your last territory has fallen. The board stays the same; the lands and dice are dealt again."))
+		_layout.add_button(tr("Try again"), func() -> void: get_tree().change_scene_to_file("res://presentation/game_screen.tscn"))
+		_layout.add_button(tr("Campaign"), _to_campaign)
 
 
 func _to_campaign() -> void:
@@ -735,7 +728,7 @@ func _on_territory_clicked(t: int) -> void:
 		await _cast(god_id, t, GameSettings.animation_factor())
 		_busy = false
 		_update_hud()
-		_say("Your turn.")
+		_say(tr("Your turn."))
 		return
 	if t < 0:
 		_cancel()
@@ -746,14 +739,14 @@ func _on_territory_clicked(t: int) -> void:
 			_cancel()
 		elif state.dice[t] < 2:
 			_show_card(t)
-			_say(_build_hint(t) if _build_hint(t) != "" else "A territory needs at least 2 dice to attack.")
+			_say(_build_hint(t) if _build_hint(t) != "" else tr("A territory needs at least 2 dice to attack."))
 		elif not state.can_attack_from(t):
 			_say(_why_not_from(t))
 		else:
 			_select(t)
 		return
 	if sel < 0:
-		_say("First choose one of your territories to attack from.")
+		_say(tr("First choose one of your territories to attack from."))
 		return
 	var reason := state.attack_block_reason(sel, t)
 	if reason != "":
@@ -779,24 +772,24 @@ func _why_not_from(t: int) -> String:
 	for nb in state.targets_from(t):
 		if state.owners[nb] != human:
 			return state.attack_block_reason(t, nb)
-	return "All its neighbours are already yours."
+	return tr("All its neighbours are already yours.")
 
 
 ## What to do now, on the human's turn: attack (and how many attacks are left), or end the turn.
 func _turn_hint() -> String:
 	var left := state.attacks_left(human)
 	if left == 0:
-		return "%s: no attacks left this turn. End your turn." % state._limit_name(human)
+		return tr("%s: no attacks left this turn. End your turn.") % state._limit_name(human)
 	var can_any := false
 	for t in state.territories_of(human):
 		if state.can_attack_from(t):
 			can_any = true
 			break
 	if not can_any:
-		return "No attack is possible now. End your turn."
+		return tr("No attack is possible now. End your turn.")
 	if left > 0:
-		return "Attack again (%d left this turn), or end your turn." % left
-	return "Attack again, or end your turn."
+		return tr("Attack again (%d left this turn), or end your turn.") % left
+	return tr("Attack again, or end your turn.")
 
 
 func _select(t: int) -> void:
@@ -810,8 +803,8 @@ func _select(t: int) -> void:
 	_view.queue_redraw()
 	_show_card(t)
 	var left := state.attacks_left(human)
-	_say("Attack a highlighted neighbour (or choose another territory)."
-		+ (" %d attacks left this turn." % left if left >= 0 else "") + (" " + _build_hint(t) if _build_hint(t) != "" else ""))
+	_say(tr("Attack a highlighted neighbour (or choose another territory).")
+		+ (" " + tr("%d attacks left this turn.") % left if left >= 0 else "") + (" " + _build_hint(t) if _build_hint(t) != "" else ""))
 	_update_hud()
 
 
@@ -820,7 +813,7 @@ func _build_hint(t: int) -> String:
 	if not state.sites.has(t) or state.built.has(t) or state.owners[t] != human:
 		return ""
 	var kind: String = state.sites[t]
-	return "Build %s here: Build button, %d favour (you have %d)." % [HolySites.site_name(kind, state.look),
+	return tr("Build %s here: Build button, %d favour (you have %d).") % [HolySites.site_name(kind, state.look),
 		HolySites.BUILD_COST[kind], state.players[human].favor]
 
 
@@ -846,13 +839,13 @@ func _on_build() -> void:
 		await _build(grounds[0])
 		return
 	if grounds.is_empty():
-		_say("Not enough favour for any of your sacred grounds.")
+		_say(tr("Not enough favour for any of your sacred grounds."))
 		return
 	_building = true
 	_view.targets.append_array(grounds)
 	_view.target_color = Color(1.0, 0.88, 0.55)
 	_view.queue_redraw()
-	_say("Choose the sacred ground to build on.")
+	_say(tr("Choose the sacred ground to build on."))
 
 
 func _build(t: int) -> void:
@@ -882,21 +875,21 @@ func _on_hovered(t: int) -> void:
 	if not _human_turn() or t < 0:
 		return
 	if not _view.is_seen(t):
-		_say("Hidden by the fog of war: you see only your own land and its neighbours.")
+		_say(tr("Hidden by the fog of war: you see only your own land and its neighbours."))
 		return
 	if _view.selected < 0 or _miracle != "" or _forging != "" or _marching or _building:
 		return
 	if _view.targets.has(t):
 		var chance := DiceOdds.attack_chance(state, _view.selected, t)
 		var percent := ">99%" if chance > 0.995 else ("<1%" if chance < 0.005 else "%d%%" % roundi(chance * 100.0))
-		var text := "%d dice against %d — %s chance to win." % [state.dice[_view.selected], state.dice[t], percent]
+		var text := tr("%d dice against %d — %s chance to win.") % [state.dice[_view.selected], state.dice[t], percent]
 		# What the gods add to this fight, both sides.
 		var mods := state.attack_modifiers(_view.selected, t)
 		var parts: Array[String] = []
 		for m in mods["attack"]:
-			parts.append("you %+d %s" % [m[1], m[0]])
+			parts.append(tr("you %+d %s") % [m[1], m[0]])
 		for m in mods["defense"]:
-			parts.append("they %+d %s" % [m[1], m[0]])
+			parts.append(tr("they %+d %s") % [m[1], m[0]])
 		if not parts.is_empty():
 			text += "  (" + "; ".join(parts) + ")"
 		_say(text)
@@ -924,7 +917,7 @@ func _on_miracle(god_id: String) -> void:
 			_view.targets.append(t)
 	_view.target_color = Color(0.6, 0.85, 1.0)
 	_view.queue_redraw()
-	_say("Choose an enemy territory to strike." if kind == "smite" else "Choose one of your territories.")
+	_say(tr("Choose an enemy territory to strike.") if kind == "smite" else tr("Choose one of your territories."))
 
 
 ## The rites' tree over the war (a rite bought there is bought at once).
@@ -952,10 +945,10 @@ func _on_forge() -> void:
 		return
 	_cancel()
 	var cost := state.forge_cost(human)
-	var page := ChoiceOverlay.new("Forge a die", "A champion die replaces one die of a stack and is rolled in its place. It costs %d favour (you have %d)." % [
+	var page := ChoiceOverlay.new(tr("Forge a die"), tr("A champion die replaces one die of a stack and is rolled in its place. It costs %d favour (you have %d).") % [
 			cost, state.players[human].favor],
-		[{"label": Forge.NAMES[Forge.BRONZE], "text": Forge.TEXT[Forge.BRONZE]},
-		{"label": Forge.NAMES[Forge.FURY], "text": Forge.TEXT[Forge.FURY]}])
+		[{"label": tr(Forge.NAMES[Forge.BRONZE]), "text": tr(Forge.TEXT[Forge.BRONZE])},
+		{"label": tr(Forge.NAMES[Forge.FURY]), "text": tr(Forge.TEXT[Forge.FURY])}])
 	add_child(page)
 	page.chosen.connect(func(i: int) -> void:
 		if not _human_turn():
@@ -966,7 +959,7 @@ func _on_forge() -> void:
 				_view.targets.append(t)
 		_view.target_color = RealmView.CHAMPION_COLORS[_forging]
 		_view.queue_redraw()
-		_say("Choose one of your stacks for the %s." % Forge.NAMES[_forging].to_lower()))
+		_say(tr("Choose one of your stacks for the die: %s.") % tr(Forge.NAMES[_forging])))
 
 
 ## The hero's march: choose a neighbouring stack of the player's.
@@ -984,12 +977,12 @@ func _on_march() -> void:
 			_view.targets.append(t)
 	if _view.targets.is_empty():
 		_marching = false
-		_say("No stack of yours next to your hero is free.")
+		_say(tr("No stack of yours next to your hero is free."))
 		return
 	_view.target_color = Color(1.0, 0.85, 0.4)
 	_view.selected = state.hero_at(human)
 	_view.queue_redraw()
-	_say("Choose a stack next to %s to take command of." % Heroes.hero_name(state.players[human].pantheon))
+	_say(tr("Choose a stack next to %s to take command of.") % Heroes.hero_name(state.players[human].pantheon))
 
 
 ## Re-centre: the whole island; on an Epic realm, between the whole island and the player's capital.
@@ -1016,8 +1009,8 @@ func _add_miracle_button(id: String) -> void:
 
 func _miracle_label(id: String) -> String:
 	if id.begins_with(Rites.MIRACLE_PREFIX):
-		return Rites.rite(id.trim_prefix(Rites.MIRACLE_PREFIX))["name"]
-	return GodCatalog.god(id)["boon_name"]
+		return tr(Rites.rite(id.trim_prefix(Rites.MIRACLE_PREFIX))["name"])
+	return tr(GodCatalog.god(id)["boon_name"])
 
 
 ## The mechanics this war has that the player has not met yet, one page each (Settings: tips).
@@ -1039,8 +1032,8 @@ func _next_tip() -> void:
 	var id: String = _tips.pop_front()
 	GameSettings.seen_tips.append(id)
 	GameSettings.save()
-	var page := TipOverlay.new("An Epic realm" if id == "epic" else Mechanics.NAMES[id],
-		Mechanics.EPIC_TEXT if id == "epic" else Mechanics.TEXT[id])
+	var page := TipOverlay.new(tr("An Epic realm") if id == "epic" else tr(Mechanics.NAMES[id]),
+		tr(Mechanics.EPIC_TEXT) if id == "epic" else tr(Mechanics.TEXT[id]))
 	add_child(page)
 	page.closed.connect(_next_tip)
 
@@ -1075,21 +1068,21 @@ func _update_chips() -> void:
 	if _age_chip != null and state.age >= 0:
 		_age_chip.set_picture(_tex(_age_art(state.age + 1)))
 		_age_chip.set_badge(str(state.round_number))
-		var tip := "%s, round %d: %s." % [Ages.age_name(state.age, state.look), state.round_number, Ages.RULES[state.age]]
+		var tip := tr("%s, round %d: %s.") % [Ages.age_name(state.age, state.look), state.round_number, tr(Ages.RULES[state.age])]
 		var next := state.next_age_round()
 		if next > 0:
-			tip += "\n%s in %d rounds." % [Ages.flood_name(state.look) if state.age == Ages.WOOD else Ages.age_name(state.age + 1, state.look),
+			tip += "\n" + tr("%s in %d rounds.") % [Ages.flood_name(state.look) if state.age == Ages.WOOD else Ages.age_name(state.age + 1, state.look),
 				next - state.round_number]
 		var end := state.rounds_to_calendar_end()
 		if end >= 0:
-			tip += "\n%s in %d rounds: the most territories wins." % [Ages.end_name(state.look), end]
-		_age_chip.tooltip_text = tip + "\n(Tap for the calendar.)"
+			tip += "\n" + tr("%s in %d rounds: the most territories wins.") % [Ages.end_name(state.look), end]
+		_age_chip.tooltip_text = tip + "\n" + tr("(Tap for the calendar.)")
 	if _omen_chip != null:
 		var o := Omens.omen(state.omen)
 		_omen_chip.visible = not o.is_empty()
 		if not o.is_empty():
 			_omen_chip.set_picture(_tex("res://assets/omens/%s.png" % o["id"]))
-			_omen_chip.tooltip_text = "Omen of this round, for everyone: %s — %s." % [o["name"], o["text"]]
+			_omen_chip.tooltip_text = tr("Omen of this round, for everyone: %s — %s.") % [tr(o["name"]), tr(o["text"])]
 
 
 static func _tex(path: String) -> Texture2D:
@@ -1159,7 +1152,7 @@ func _update_hud() -> void:
 	var mine := _human_turn()
 	if _end_turn != null and is_instance_valid(_end_turn):
 		_end_turn.disabled = not mine
-		_end_turn.text = "End turn (+%d)" % state.reinforcement_preview(human) if not state.players[human].eliminated else "End turn"
+		_end_turn.text = tr("End turn (+%d)") % state.reinforcement_preview(human) if not state.players[human].eliminated else tr("End turn")
 	if not _over:
 		for id in state.miracle_gods(human):
 			if not _miracle_buttons.has(id):
@@ -1173,9 +1166,9 @@ func _update_hud() -> void:
 		(b as ActionButton).set_enabled(mine and state.miracle_block_reason(god_id) == "" if state.current == human else false)
 		var cost: int = state.miracle_of(god_id)["cost"]
 		(b as ActionButton).set_badge(str(cost))
-		var what: String = Rites.rite(god_id.trim_prefix(Rites.MIRACLE_PREFIX))["text"] if god_id.begins_with(Rites.MIRACLE_PREFIX) \
-			else GodCatalog.god(god_id)["boon_text"]
-		b.tooltip_text = "%s: %s\nCosts %d favour (you have %d)." % [_miracle_label(god_id), what, cost, state.players[human].favor]
+		var what: String = tr(Rites.rite(god_id.trim_prefix(Rites.MIRACLE_PREFIX))["text"]) if god_id.begins_with(Rites.MIRACLE_PREFIX) \
+			else tr(GodCatalog.god(god_id)["boon_text"])
+		b.tooltip_text = "%s: %s\n" % [_miracle_label(god_id), what] + tr("Costs %d favour (you have %d).") % [cost, state.players[human].favor]
 	if _miracle_group != null:
 		_miracle_group.get_parent().visible = _miracle_buttons.values().any(func(x: Button) -> bool: return is_instance_valid(x) and x.visible)
 	var me := state.players[human]
@@ -1208,20 +1201,20 @@ func _update_hud() -> void:
 func _mythic_text() -> String:
 	var parts: Array[String] = []
 	if state.age >= 0 and _world == null:
-		var a := "%s: %s" % [Ages.age_name(state.age, state.look), Ages.RULES[state.age]]
+		var a := "%s: %s" % [Ages.age_name(state.age, state.look), tr(Ages.RULES[state.age])]
 		var next := state.next_age_round()
 		if next > 0:
 			var left := next - state.round_number
-			a += " (%s in %d)" % [Ages.flood_name(state.look) if state.age == Ages.WOOD else "next age", left]
+			a += " (" + tr("%s in %d") % [Ages.flood_name(state.look) if state.age == Ages.WOOD else tr("next age"), left] + ")"
 		parts.append(a)
 		var end := state.rounds_to_calendar_end()
 		if end >= 0:
-			parts.append("%s in %d round%s" % [Ages.end_name(state.look), end, "" if end == 1 else "s"])
+			parts.append((tr("%s in 1 round") % Ages.end_name(state.look)) if end == 1 else tr("%s in %d rounds") % [Ages.end_name(state.look), end])
 	if state.omen != "" and _world == null:
 		var o := Omens.omen(state.omen)
-		parts.append("%s: %s" % [o["name"], o["text"]])
+		parts.append("%s: %s" % [tr(o["name"]), tr(o["text"])])
 	if state.fog and state.holds_site(human, HolySites.ORACLE):
-		parts.append("%s: no fog for you" % HolySites.site_name(HolySites.ORACLE, state.look))
+		parts.append(tr("%s: no fog for you") % HolySites.site_name(HolySites.ORACLE, state.look))
 	return "  ·  ".join(parts)
 
 
@@ -1270,19 +1263,19 @@ func _start_online(match_id: String) -> void:
 	_waiting.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_waiting)
 	var col := Ui.centered_column(_waiting, 14)
-	Ui.title(col, "Online war")
+	Ui.title(col, tr("Online war"))
 	_wait_text = Label.new()
-	_wait_text.text = "Connecting…"
+	_wait_text.text = tr("Connecting…")
 	_wait_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_wait_text)
 	Ui.wrap_to_screen(_wait_text)
 	var gods := Label.new()
-	gods.text = "You: %s — %s and %s" % [GodCatalog.pantheon(GameSettings.pantheon)["name"],
-		GodCatalog.god(GameSettings.primary).get("name", ""), GodCatalog.god(GameSettings.secondary).get("name", "")]
+	gods.text = tr("You: %s — %s and %s") % [tr(GodCatalog.pantheon(GameSettings.pantheon)["name"]),
+		tr(GodCatalog.god(GameSettings.primary).get("name", "")), tr(GodCatalog.god(GameSettings.secondary).get("name", ""))]
 	gods.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	gods.modulate = Color(1, 1, 1, 0.75)
 	col.add_child(gods)
-	Ui.button(col, "Leave", _leave_online)
+	Ui.button(col, tr("Leave"), _leave_online)
 	online = OnlineWar.new(match_id)
 	add_child(online)
 	online.waiting.connect(func(text: String) -> void:
@@ -1338,13 +1331,13 @@ func _pump() -> void:
 				await _show_cast(step["result"], step["seat"], speed)
 			"end":
 				if bool(step.get("timeout", false)) and not mine:
-					_say("%s ran out of time." % state.players[step["seat"]].name)
+					_say(tr("%s ran out of time.") % state.players[step["seat"]].name)
 				await _show_end_turn(step["result"], speed)
 			"left":
 				_view.refresh()
-				var why: String = {"resigned": "has left the war", "disconnected": "lost the connection and left the war",
-					"timeout": "missed the deadline and left the war"}.get(str(step.get("why", "")), "has left the war")
-				await _show_banner("%s %s" % [state.players[step["seat"]].name, why], speed)
+				var why: String = {"resigned": tr("%s has left the war"), "disconnected": tr("%s lost the connection and left the war"),
+					"timeout": tr("%s missed the deadline and left the war")}.get(str(step.get("why", "")), tr("%s has left the war"))
+				await _show_banner(why % state.players[step["seat"]].name, speed)
 			_:
 				_view.refresh()
 		_update_hud()
@@ -1361,11 +1354,11 @@ func _online_prompt() -> void:
 	if _over or state == null:
 		return
 	if state.players[human].eliminated:
-		_say("Your pantheon has fallen. You can watch the war to its end, or leave.")
+		_say(tr("Your pantheon has fallen. You can watch the war to its end, or leave."))
 	elif online.can_act():
 		var left := state.attacks_left(human)
-		_say(_head_start_note() + "Your turn. Choose one of your territories with 2 or more dice, then a neighbour to attack."
-			+ (" (%d attacks this turn.)" % left if left >= 0 else ""))
+		_say(_head_start_note() + tr("Your turn. Choose one of your territories with 2 or more dice, then a neighbour to attack.")
+			+ (" " + tr("(%d attacks this turn.)") % left if left >= 0 else ""))
 	else:
 		_say("%s is moving…" % state.players[state.current].name)
 
@@ -1381,7 +1374,7 @@ func _process(delta: float) -> void:
 	if left < 0 or _over:
 		_clock.text = ""
 	elif state.current == human and not state.players[human].eliminated:
-		_clock.text = "Your time: %s" % _duration(left)
+		_clock.text = tr("Your time: %s") % _duration(left)
 		_clock.modulate = Color(1, 0.6, 0.5) if left <= 10 else Color(1, 1, 1, 0.9)
 	else:
 		_clock.text = "%s's time: %s" % [state.players[state.current].name, _duration(left)]
@@ -1403,15 +1396,15 @@ func _online_end() -> void:
 	_over = true
 	_busy = true
 	if _view == null:  # it ended before it began (everyone else left while choosing)
-		_online_failed("The war ended before it began.")
+		_online_failed(tr("The war ended before it began."))
 		return
 	_view.interactive = false
 	for b in _layout.buttons.get_children():
 		b.queue_free()
-	_layout.add_button("Online wars", func() -> void: _to_lobby())
-	_layout.add_button("Replay on the website", func() -> void:
+	_layout.add_button(tr("Online wars"), func() -> void: _to_lobby())
+	_layout.add_button(tr("Replay on the website"), func() -> void:
 		OS.shell_open(Online.web_url("/account/matches/%s/%s" % [Online.GAME_ID, online.match_id])))
-	_layout.add_button("Main menu", func() -> void:
+	_layout.add_button(tr("Main menu"), func() -> void:
 		GameSettings.online_match_id = ""
 		get_tree().change_scene_to_file("res://presentation/main_menu.tscn"))
 	var r := online.my_result()
@@ -1419,23 +1412,23 @@ func _online_end() -> void:
 	var n: int = r.get("players", state.players.size())
 	var parts: Array[String] = []
 	if r.get("rated", false):
-		parts.append("+%d ranking points" % r.get("points", 0))
+		parts.append(tr("+%d ranking points") % r.get("points", 0))
 		if r.has("rating_after"):
-			parts.append("rating %d → %d (%+d)" % [r["rating_before"], r["rating_after"], r["rating_after"] - r["rating_before"]])
+			parts.append(tr("rating %d → %d (%+d)") % [r["rating_before"], r["rating_after"], r["rating_after"] - r["rating_before"]])
 	else:
-		parts.append("a friendly war: no points or rating")
+		parts.append(tr("a friendly war: no points or rating"))
 	var detail := " · ".join(parts)
 	if place == 1:
 		Sound.play_later("win", 0.4)
-		_end.play_win("Victory!", "You won a war of %d. %s" % [n, detail])
+		_end.play_win(tr("Victory!"), tr("You won a war of %d.") % n + " " + detail)
 		_say("You conquered the realm in %d rounds." % state.round_number)
 	elif place > 0:
 		Sound.play_later("lose", 0.4)
-		_end.play_lose("%s of %d" % [_ordinal(place), n], detail)
-		_say("The war is over: you finished %s of %d." % [_ordinal(place), n])
+		_end.play_lose(tr("Place %d of %d") % [place, n], detail)
+		_say(tr("The war is over: you finished in place %d of %d.") % [place, n])
 	else:
-		_end.play_lose("The war was cancelled", "No result was recorded.")
-		_say("The war was cancelled.")
+		_end.play_lose(tr("The war was cancelled"), tr("No result was recorded."))
+		_say(tr("The war was cancelled."))
 
 
 func _online_failed(message: String) -> void:
@@ -1445,12 +1438,12 @@ func _online_failed(message: String) -> void:
 		_waiting.set_anchors_preset(Control.PRESET_FULL_RECT)
 		add_child(_waiting)
 		var col := Ui.centered_column(_waiting, 14)
-		Ui.title(col, "Online war")
+		Ui.title(col, tr("Online war"))
 		_wait_text = Label.new()
 		_wait_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		col.add_child(_wait_text)
 		Ui.wrap_to_screen(_wait_text)
-		Ui.button(col, "Online wars", _to_lobby)
+		Ui.button(col, tr("Online wars"), _to_lobby)
 	_wait_text.text = message
 
 
@@ -1462,10 +1455,10 @@ func _leave_online() -> void:
 		_to_lobby()
 		return
 	var ask := ConfirmationDialog.new()
-	ask.title = "Leave the war?"
-	ask.dialog_text = "If you leave, you resign: you are placed below everyone still fighting, and your land stays for the others to take."
-	ask.ok_button_text = "Resign and leave"
-	ask.cancel_button_text = "Stay"
+	ask.title = tr("Leave the war?")
+	ask.dialog_text = tr("If you leave, you resign: you are placed below everyone still fighting, and your land stays for the others to take.")
+	ask.ok_button_text = tr("Resign and leave")
+	ask.cancel_button_text = tr("Stay")
 	add_child(ask)
 	ask.confirmed.connect(func() -> void:
 		online.resign()

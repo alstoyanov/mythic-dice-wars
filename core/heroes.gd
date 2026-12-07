@@ -27,8 +27,9 @@ static func hero(pantheon: String) -> Dictionary:
 	return HEROES.get(pantheon, {"name": "The Hero", "title": "", "portrait": ""})
 
 
+## Translated (the language shown).
 static func hero_name(pantheon: String) -> String:
-	return hero(pantheon)["name"]
+	return TranslationServer.translate(hero(pantheon)["name"])
 
 
 ## The picture of a pantheon's hero: its own (assets/heroes/<pantheon>.jpg) once painted, else the god

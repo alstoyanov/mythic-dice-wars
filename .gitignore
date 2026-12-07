@@ -5,3 +5,5 @@ export/
 tools/_*.png
 tools/__pycache__/
 build/
+tools/.cache/
+*.translation

@@ -425,7 +425,7 @@ static func apply_snapshot(s: MatchState, snap: Dictionary, names: Dictionary) -
 		s.players.append(np)
 	for d: Dictionary in ps:
 		var p: MatchState.PlayerState = s.players[int(d.get("seat", 0))]
-		p.name = str(names.get(p.index, "")) if str(names.get(p.index, "")) != "" else "Player %d" % (p.index + 1)
+		p.name = str(names.get(p.index, "")) if str(names.get(p.index, "")) != "" else TranslationServer.translate("Player %d") % (p.index + 1)
 		p.is_ai = false
 		var gods_changed := false
 		for key in ["pantheon", "primary", "secondary"]:

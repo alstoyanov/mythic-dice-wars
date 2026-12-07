@@ -88,7 +88,7 @@ func update(state: MatchState) -> void:
 		row.box.border_color = accent if active else Color(1, 1, 1, 0.1)
 		row.box.set_border_width_all(2 if active else 1)
 		row.panel.modulate = Color(1, 1, 1, 0.4) if p.eliminated else Color.WHITE
-		row.name_label.text = p.name + ("  (fallen)" if p.eliminated else "")
+		row.name_label.text = p.name + (tr("  (fallen)") if p.eliminated else "")
 		if row.crown != null:
 			row.crown.visible = p.index == leader
 		_show_god(row.gods[0], p.primary, true, 0)
@@ -96,13 +96,13 @@ func update(state: MatchState) -> void:
 		row.stats.visible = not p.eliminated
 		# Under fog of war the number of lands stays public; another player's dice do not.
 		var hidden := state.fog and viewer >= 0 and p.index != viewer
-		var fog_tip := "Hidden by the fog of war" if hidden else ""
+		var fog_tip := tr("Hidden by the fog of war") if hidden else ""
 		if not p.eliminated:
-			row.lands.text = "%d lands · %s dice" % [lands.get(p.index, 0), "?" if hidden else str(state.total_dice(p.index))]
+			row.lands.text = tr("%d lands · %s dice") % [lands.get(p.index, 0), "?" if hidden else str(state.total_dice(p.index))]
 			row.lands.tooltip_text = fog_tip
-			_set_stat(row.reinforce, "+?" if hidden else "+%d" % state.reinforcement_preview(p.index), fog_tip if hidden else "Reinforcements at the end of the turn")
-			_set_stat(row.reserve, "?" if hidden else str(p.reserve), fog_tip if hidden else "Reserve: dice waiting for room")
-			_set_stat(row.favour, str(p.favor), "Favour: pays for miracles")
+			_set_stat(row.reinforce, "+?" if hidden else "+%d" % state.reinforcement_preview(p.index), fog_tip if hidden else tr("Reinforcements at the end of the turn"))
+			_set_stat(row.reserve, "?" if hidden else str(p.reserve), fog_tip if hidden else tr("Reserve: dice waiting for room"))
+			_set_stat(row.favour, str(p.favor), tr("Favour: pays for miracles"))
 		var mythic := _mythic_text(state, p)
 		row.mythic.visible = mythic[0] != "" and not p.eliminated
 		row.mythic.text = mythic[0]
@@ -110,9 +110,9 @@ func update(state: MatchState) -> void:
 		var note := state.round_number == 1 and p.head_start > 0 and not hidden and not p.eliminated  # what made up for moving later
 		row.note.visible = note
 		if note:
-			row.note.text = "Head start +%d dice" % p.head_start
-			row.note.tooltip_text = "Moves %d of %d, so this player began with %d extra dice.
-The later in the turn order, the bigger the head start." % [p.index + 1, state.players.size(), p.head_start]
+			row.note.text = tr("Head start +%d dice") % p.head_start
+			row.note.tooltip_text = tr("Moves %d of %d, so this player began with %d extra dice.
+The later in the turn order, the bigger the head start.") % [p.index + 1, state.players.size(), p.head_start]
 
 
 ## A player's mythic line and its tooltip: [text, tip] ("" without the mechanics).
@@ -121,19 +121,19 @@ static func _mythic_text(state: MatchState, p: MatchState.PlayerState) -> Array:
 	var tip: Array[String] = []
 	if state.has_rule(Mechanics.HEROES):
 		var name := Heroes.hero_name(p.pantheon)
-		parts.append("%s %s" % [name, "fallen" if state.hero_at(p.index) < 0 else "lv %d" % p.hero_level])
-		tip.append("%s: level %d (%d victories)" % [name, p.hero_level, p.hero_xp])
+		parts.append("%s %s" % [name, Localization.t("fallen") if state.hero_at(p.index) < 0 else Localization.t("lv %d") % p.hero_level])
+		tip.append(Localization.t("%s: level %d (%d victories)") % [name, p.hero_level, p.hero_xp])
 	if state.has_rule(Mechanics.RITES) and not p.rites.is_empty():
-		parts.append("%d rite%s" % [p.rites.size(), "" if p.rites.size() == 1 else "s"])
-		tip.append("Rites: " + ", ".join(p.rites.map(func(id: String) -> String: return Rites.rite(id)["name"])))
+		parts.append(Localization.t("1 rite") if p.rites.size() == 1 else Localization.t("%d rites") % p.rites.size())
+		tip.append(Localization.t("Rites: %s") % ", ".join(p.rites.map(func(id: String) -> String: return Localization.t(Rites.rite(id)["name"]))))
 	var held: Array[String] = []
 	for t: int in state.built:
 		if state.owners[t] == p.index:
-			held.append(HolySites.KIND_NAMES[state.sites[t]])
+			held.append(Localization.t(HolySites.KIND_NAMES[state.sites[t]]))
 	if not held.is_empty():
 		held.sort()
 		parts.append(", ".join(held))
-		tip.append("Holy sites standing: " + ", ".join(held))
+		tip.append(Localization.t("Holy sites standing: %s") % ", ".join(held))
 	return [" · ".join(parts), "
 ".join(tip)]
 
@@ -250,11 +250,11 @@ func _show_god(portrait: _Portrait, god_id: String, awake: bool, conquests: int)
 		portrait.eye.visible = asleep
 	portrait.left.visible = asleep
 	portrait.left.text = str(MatchState.AWAKEN_CONQUESTS - conquests)
-	var tip := "%s — %s\n%s: %s" % [g.get("name", ""), g.get("title", ""), g.get("boon_name", ""), g.get("boon_text", "")]
+	var tip := "%s — %s\n%s: %s" % [tr(g.get("name", "")), tr(g.get("title", "")), tr(g.get("boon_name", "")), tr(g.get("boon_text", ""))]
 	if g.has("bane_name"):
-		tip += "\n%s: %s" % [g["bane_name"], g["bane_text"]]
+		tip += "\n%s: %s" % [tr(g["bane_name"]), tr(g["bane_text"])]
 	if not awake:
-		tip += "\n(Asleep: wakes after %d conquests — %d so far.)" % [MatchState.AWAKEN_CONQUESTS, conquests]
+		tip += "\n" + tr("(Asleep: wakes after %d conquests — %d so far.)") % [MatchState.AWAKEN_CONQUESTS, conquests]
 	portrait.holder.tooltip_text = tip
 
 

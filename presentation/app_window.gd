@@ -22,6 +22,7 @@ static func can_fullscreen() -> bool:
 
 func _ready() -> void:
 	GameSettings.ensure_loaded()
+	Localization.apply(GameSettings.language)
 	if is_mobile():
 		_scale_for_screen()
 		get_window().size_changed.connect(_scale_for_screen)

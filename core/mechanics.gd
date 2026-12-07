@@ -59,9 +59,7 @@ const SUMMARY := {
 
 ## The tips and the Help page: how each mechanic works (MECHANICS.md §13).
 const TEXT := {
-	SITES: "Every player starts with a sacred ground in their land, with nothing on it: select it and press Build to raise a Temple (6 favour): +2 reinforcement dice every turn. Take a ground with a Temple on it and the Temple is razed; build your own there and you may hold several.
-Under fog of war the middle of the island holds the Oracle, the only one on the map. It stands from the start and is never razed: whoever holds its land sees the whole map.
-Sacred grounds are larger and raised; hover or select one to read what stands on it.",
+	SITES: "Every player starts with a sacred ground in their land, with nothing on it: select it and press Build to raise a Temple (6 favour): +2 reinforcement dice every turn. Take a ground with a Temple on it and the Temple is razed; build your own there and you may hold several.\nUnder fog of war the middle of the island holds the Oracle, the only one on the map. It stands from the start and is never razed: whoever holds its land sees the whole map.\nSacred grounds are larger and raised; hover or select one to read what stands on it.",
 	OMENS: "At the start of every round one omen is drawn, for everyone, for that round: a Blood Moon (+1 to every attack), Still Earth (+1 to every defence), a Bountiful or Lean Year (±2 reinforcements), an Eclipse (no miracles), Favourable Winds (attacks win ties), a Harvest Moon (territories that hold gain a die), a Comet (+1 die on the first conquest) — or Clear Skies. Its emblem is in the top bar's right corner: tap it for its rule.",
 	HEROES: "Your hero is a champion die on one of your stacks: that stack adds the hero's level (1 to 4) to its total, in attack and defence. The hero gains a level with victories (3, 7 and 12 battles won), moves in with every conquest it leads, and once a turn can take command of a neighbouring stack (the Hero button). Its die shows its portrait on top of the stack. If its land falls, the hero falls too and returns at your capital two turns later.",
 	RITES: "Favour, which you gain by fighting, also buys rites: permanent powers in three branches (War, Hearth, Mysteries) of three tiers, 5, 8 and 11 favour. Each tier needs the one before; at the second tier you choose one of two. One rite per turn. Open the tree with the Rites button.",
@@ -122,9 +120,10 @@ static func describe(rules: Dictionary) -> String:
 	var names: Array[String] = []
 	for id in ALL:
 		if rules.get(id, false):
-			names.append(NAMES[id].to_lower())
+			var name := TranslationServer.translate(NAMES[id])
+			names.append(name if TranslationServer.get_locale().begins_with("de") else name.to_lower())  # German nouns keep their capital
 	if names.is_empty():
-		return "classic rules"
+		return TranslationServer.translate("classic rules")
 	if names.size() == 1:
 		return names[0]
-	return ", ".join(names.slice(0, names.size() - 1)) + " and " + names[-1]
+	return TranslationServer.translate("%s and %s") % [", ".join(names.slice(0, names.size() - 1)), names[-1]]

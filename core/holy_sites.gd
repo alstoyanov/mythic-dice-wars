@@ -49,8 +49,8 @@ const NAMES := {
 ## A site's name in a realm ("Karnak"); "The Oracle" on every map.
 static func site_name(kind: String, realm_id: String) -> String:
 	if kind == ORACLE:
-		return "The Oracle"
-	return NAMES.get(realm_id, {}).get(kind, KIND_NAMES.get(kind, kind))
+		return TranslationServer.translate("The Oracle")
+	return TranslationServer.translate(NAMES.get(realm_id, {}).get(kind, KIND_NAMES.get(kind, kind)))
 
 
 ## A site's emblem picture (the territory card, the Build button).

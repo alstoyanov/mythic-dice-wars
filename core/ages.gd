@@ -72,13 +72,14 @@ static func age_at(p: Dictionary, r: int) -> int:
 	return age
 
 
+## The names are translated (TranslationServer: the language shown).
 static func age_name(age: int, realm_id: String) -> String:
-	return NAMES.get(realm_id, NAMES["mayan"])[age]
+	return TranslationServer.translate(NAMES.get(realm_id, NAMES["mayan"])[age])
 
 
 static func flood_name(realm_id: String) -> String:
-	return NAMES.get(realm_id, NAMES["mayan"])[4]
+	return TranslationServer.translate(NAMES.get(realm_id, NAMES["mayan"])[4])
 
 
 static func end_name(realm_id: String) -> String:
-	return NAMES.get(realm_id, NAMES["mayan"])[5]
+	return TranslationServer.translate(NAMES.get(realm_id, NAMES["mayan"])[5])

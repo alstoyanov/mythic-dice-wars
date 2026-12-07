@@ -80,13 +80,13 @@ func _clear() -> void:
 
 func _say(text: String, error: bool = false) -> void:
 	if _status != null and is_instance_valid(_status):
-		_status.text = text
+		_status.text = tr(text)
 		_status.modulate = Color("ffb0a0") if error else Color(1, 1, 1, 0.8)
 
 
 func _text(col: Control, text: String, font_size: int = 16, alpha: float = 1.0) -> Label:
 	var l := Label.new()
-	l.text = text
+	l.text = tr(text)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.modulate = Color(1, 1, 1, alpha)
@@ -131,13 +131,13 @@ func _show_list() -> void:
 	join_row.add_theme_constant_override("separation", 10)
 	col.add_child(join_row)
 	_code_edit = LineEdit.new()
-	_code_edit.placeholder_text = "War code"
+	_code_edit.placeholder_text = tr("War code")
 	_code_edit.max_length = 8
 	_code_edit.custom_minimum_size = Vector2(160, 44)
 	_code_edit.text_submitted.connect(func(t: String) -> void: _join(t))
 	join_row.add_child(_code_edit)
 	var join := Button.new()
-	join.text = "Join"
+	join.text = tr("Join")
 	join.custom_minimum_size = Vector2(90, 44)
 	join.pressed.connect(func() -> void: _join(_code_edit.text))
 	Ui.hover_effect(join)
@@ -177,8 +177,8 @@ func _gods_picker(col: Control) -> void:
 			var gods := GodCatalog.gods_of(GameSettings.pantheon, pair[1])
 			for i in gods.size():
 				var g: Dictionary = gods[i]
-				pick.add_item("%s (%s)" % [g["name"], g["boon_name"]])
-				pick.set_item_tooltip(i, g["boon_text"] + (("\n" + g["bane_name"] + ": " + g["bane_text"]) if g.has("bane_name") else ""))
+				pick.add_item("%s (%s)" % [tr(g["name"]), tr(g["boon_name"])])
+				pick.set_item_tooltip(i, tr(g["boon_text"]) + (("\n" + tr(g["bane_name"]) + ": " + tr(g["bane_text"])) if g.has("bane_name") else ""))
 				if g["id"] == pair[2]:
 					pick.select(i)
 	fill.call()
@@ -211,8 +211,8 @@ func _load_active() -> void:
 		var names: Array[String] = []
 		for o: Dictionary in item.get("opponents", []):
 			names.append(str(o.get("display_name", "")))
-		var text := ("Your long-running war against %s%s" if item.get("async", false) else "Your war against %s%s") % [
-			", ".join(names), " — your turn!" if item.get("to_act_me", false) else ""]
+		var text := (tr("Your long-running war against %s") if item.get("async", false) else tr("Your war against %s")) % \
+			", ".join(names) + (tr(" — your turn!") if item.get("to_act_me", false) else "")
 		var b := Ui.button(_active_box, text, _start_war.bind(str(item["match_id"])))
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 
@@ -243,8 +243,8 @@ func _war_row(item: Dictionary) -> Control:
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.add_theme_font_size_override("font_size", roundi(15 * UiTheme.ui_scale()))
 	var host := str(item.get("host", {}).get("display_name", ""))
-	var who := "Your war" if item.get("mine", false) else (("★ " if item.get("friend", false) else "") + host)
-	text.text = "%s — %d of %d players\n%s" % [who, int(item.get("seats_taken", 1)), int(item.get("seats", 2)),
+	var who := tr("Your war") if item.get("mine", false) else (("★ " if item.get("friend", false) else "") + host)
+	text.text = tr("%s — %d of %d players") % [who, int(item.get("seats_taken", 1)), int(item.get("seats", 2))] + "\n%s" % [
 		settings_text(str(item.get("mode", "")), item.get("settings", {}))]
 	row.add_child(text)
 	var code := str(item.get("room_code", ""))
@@ -252,12 +252,12 @@ func _war_row(item: Dictionary) -> Control:
 	b.custom_minimum_size = Vector2(90, 44)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if item.get("mine", false):  # opened on another device, or left behind: it can be closed
-		b.text = "Close"
+		b.text = tr("Close")
 		b.pressed.connect(func() -> void:
 			await Online.close_game(code)
 			_wait = 0.0)
 	else:
-		b.text = "Join"
+		b.text = tr("Join")
 		b.pressed.connect(func() -> void: _join(code))
 	Ui.hover_effect(b)
 	row.add_child(b)
@@ -266,12 +266,13 @@ func _war_row(item: Dictionary) -> Control:
 
 ## "Rated · Medium realm, hexagons · balanced turn order": a war's settings, for the player.
 static func settings_text(mode: String, s: Dictionary) -> String:
-	var parts: Array[String] = [KIND_NAMES.get(mode, "Rated"), "%s, %s" % [SIZE_NAMES.get(str(s.get("size", "medium")), "Medium realm"),
-		"hexagons" if str(s.get("grid", "")) == "hex" else "squares"]]
+	var t := func(key: String) -> String: return TranslationServer.translate(key)
+	var parts: Array[String] = [t.call(KIND_NAMES.get(mode, "Rated")), "%s, %s" % [t.call(SIZE_NAMES.get(str(s.get("size", "medium")), "Medium realm")),
+		t.call("hexagons") if str(s.get("grid", "")) == "hex" else t.call("squares")]]
 	if str(s.get("turn_order", "balanced")) == "classic":
-		parts.append("classic turn order")
+		parts.append(t.call("classic turn order"))
 	if str(s.get("awakening", "milestone")) == "start":
-		parts.append("both gods awake")
+		parts.append(t.call("both gods awake"))
 	return " · ".join(parts)
 
 
@@ -317,11 +318,11 @@ func _show_create() -> void:
 	_pick(grid, "kind", "Kind", ["Rated (rating and ranking points)", "Friendly (not rated)", "Long-running (a day per turn, rated)"],
 		GameSettings.ONLINE_KINDS.find(GameSettings.online_kind))
 	var sizes: Array = MapGenerator.ONLINE_SIZES
-	_pick(grid, "size", "Realm size", sizes.map(func(k: String) -> String: return "%s (%d territories)" % [k.capitalize(), MapGenerator.SIZES[k]]),
+	_pick(grid, "size", "Realm size", sizes.map(func(k: String) -> String: return tr("%s (%d territories)") % [tr(k.capitalize()), MapGenerator.SIZES[k]]),
 		sizes.find(GameSettings.online_size))
 	_pick(grid, "grid", "Board", ["Isometric squares", "Hexagons"], 1 if GameSettings.online_grid == RealmMap.GRID_HEX else 0)
 	_pick(grid, "turn_order", "Turn order", ["Balanced (head start)", "Classic"], 0 if GameSettings.head_start else 1)
-	_pick(grid, "awakening", "Secondary god", ["Wakes after %d conquests" % MatchState.AWAKEN_CONQUESTS, "Awake from the start"],
+	_pick(grid, "awakening", "Secondary god", [tr("Wakes after %d conquests") % MatchState.AWAKEN_CONQUESTS, "Awake from the start"],
 		0 if GameSettings.awakening == "milestone" else 1)
 	_pick(grid, "visibility", "Who can join", ["Anyone", "Friends", "Only with the code"], VISIBILITIES.find(GameSettings.online_visibility))
 	_status = _text(col, "Every player brings their own pantheon and gods. Fog of war is for wars against the computer.", 14, 0.65)
@@ -330,11 +331,11 @@ func _show_create() -> void:
 
 func _pick(grid: GridContainer, key: String, label_text: String, items: Array, selected: int) -> void:
 	var l := Label.new()
-	l.text = label_text
+	l.text = tr(label_text)
 	grid.add_child(l)
 	var pick := OptionButton.new()
 	for item in items:
-		pick.add_item(str(item))
+		pick.add_item(tr(str(item)))
 	pick.selected = maxi(0, selected)
 	pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pick.item_selected.connect(func(_i: int) -> void: Sound.play("toggle"))
@@ -397,7 +398,7 @@ func _show_waiting() -> void:
 
 
 func _players_text() -> String:
-	return "%d of %d players are here — waiting for the others%s" % [int(_room.get("seats_taken", 1)), int(_room.get("seats", 2)), ".".repeat(_dots)]
+	return tr("%d of %d players are here — waiting for the others") % [int(_room.get("seats_taken", 1)), int(_room.get("seats", 2))] + ".".repeat(_dots)
 
 
 func _visibility_text(visibility: String) -> String:
@@ -474,7 +475,7 @@ func _poll_search() -> void:
 		return
 	var waited := int(Time.get_unix_time_from_system() - float(_ticket.get("since", 0.0)))
 	if _wait_label != null and is_instance_valid(_wait_label):
-		_wait_label.text = "Searching%s  (%d:%02d)" % [".".repeat(_dots), waited / 60, waited % 60]
+		_wait_label.text = tr("Searching") + "%s  (%d:%02d)" % [".".repeat(_dots), waited / 60, waited % 60]
 	if r["status"] == 200:
 		match str(r["data"].get("status", "")):
 			"MATCHED":

@@ -25,10 +25,10 @@ func refresh() -> void:
 
 
 func _build() -> void:
-	GodView.title(col, "Players", fit)
+	GodView.title(col, tr("Players"), fit)
 	var current := state.players[state.current]
-	var whose := "Your turn" if current.index == viewer else "%s's turn" % current.name
-	GodView.text(col, "Round %d · %s" % [state.round_number, whose], 16, k(),
+	var whose := tr("Your turn") if current.index == viewer else tr("%s's turn") % current.name
+	GodView.text(col, tr("Round %d · %s") % [state.round_number, whose], 16, k(),
 		UiTheme.current_palette()["accent"], 0.0, room(), HORIZONTAL_ALIGNMENT_CENTER)
 	# One column on a narrow screen; on a short one (a phone held sideways) three for many players, so
 	# the cards keep a readable size; else two.
@@ -93,23 +93,23 @@ func _card(parent: Control, p: MatchState.PlayerState, width: float, leads: bool
 	swatch.custom_minimum_size = Vector2.ONE * 14.0 * k()
 	swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(swatch)
-	var name_label := _label(head, p.name + ("  (fallen)" if p.eliminated else ""), 18)
+	var name_label := _label(head, p.name + (tr("  (fallen)") if p.eliminated else ""), 18)
 	name_label.clip_text = true
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if leads and Looks.icon("crown") != null:
-		head.add_child(_icon("crown", 22.0, "Leads with the most territories"))
+		head.add_child(_icon("crown", 22.0, tr("Leads with the most territories")))
 	if not p.eliminated:
 		var hidden := state.fog and viewer >= 0 and p.index != viewer  # another player's dice, under the fog
-		_label(info, "%d lands · %s dice" % [state.territories_of(p.index).size(),
+		_label(info, tr("%d lands · %s dice") % [state.territories_of(p.index).size(),
 			"?" if hidden else str(state.total_dice(p.index))], 14)
 		var stats := HBoxContainer.new()
 		stats.add_theme_constant_override("separation", 4)
 		info.add_child(stats)
-		_stat(stats, "reinforce", "+?" if hidden else "+%d" % state.reinforcement_preview(p.index), "Reinf. ",
-			"Reinforcements at the end of the turn")
-		_stat(stats, "reserve", "?" if hidden else str(p.reserve), "Res. ", "Reserve: dice waiting for room")
+		_stat(stats, "reinforce", "+?" if hidden else "+%d" % state.reinforcement_preview(p.index), tr("Reinf.") + " ",
+			tr("Reinforcements at the end of the turn"))
+		_stat(stats, "reserve", "?" if hidden else str(p.reserve), tr("Res.") + " ", tr("Reserve: dice waiting for room"))
 		if state.uses_favour():
-			_stat(stats, "favour", str(p.favor), "Fav. ", "Favour: pays for miracles")
+			_stat(stats, "favour", str(p.favor), tr("Fav.") + " ", tr("Favour: pays for miracles"))
 		var mythic := PlayerPanel._mythic_text(state, p)  # the hero, rites, holy sites
 		if mythic[0] != "":
 			var line := _label(info, mythic[0], 13)
@@ -118,7 +118,7 @@ func _card(parent: Control, p: MatchState.PlayerState, width: float, leads: bool
 			line.mouse_filter = Control.MOUSE_FILTER_PASS
 			line.modulate = Color(1, 1, 1, 0.85)
 		if state.round_number == 1 and p.head_start > 0 and not hidden:
-			var note := _label(info, "Head start +%d dice" % p.head_start, 13)
+			var note := _label(info, tr("Head start +%d dice") % p.head_start, 13)
 			note.add_theme_color_override("font_color", accent)
 
 	if p.primary != "":
@@ -135,9 +135,9 @@ func _god(parent: Control, god_id: String, awake: bool, conquests: int) -> void:
 	b.focus_mode = Control.FOCUS_NONE
 	b.flat = true
 	b.custom_minimum_size = Vector2(side, side + 18.0 * k())
-	b.tooltip_text = "%s — %s: %s" % [g["name"], g["boon_name"], g["boon_text"]]
+	b.tooltip_text = "%s — %s: %s" % [tr(g["name"]), tr(g["boon_name"]), tr(g["boon_text"])]
 	if not awake:
-		b.tooltip_text += "\n(Asleep: wakes after %d conquests — %d so far.)" % [MatchState.AWAKEN_CONQUESTS, conquests]
+		b.tooltip_text += "\n" + tr("(Asleep: wakes after %d conquests — %d so far.)") % [MatchState.AWAKEN_CONQUESTS, conquests]
 	b.pressed.connect(func() -> void: get_parent().add_child(GodOverlay.new(god_id)))
 	parent.add_child(b)
 	var box := VBoxContainer.new()
@@ -154,7 +154,7 @@ func _god(parent: Control, god_id: String, awake: bool, conquests: int) -> void:
 		left.add_theme_color_override("font_outline_color", Color.BLACK)
 		left.add_theme_constant_override("outline_size", 4)
 		left.position = Vector2(3.0, 2.0)
-	var name_label := _label(box, g["name"], 13)
+	var name_label := _label(box, tr(g["name"]), 13)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	Ui.fit_font(name_label, roundi(13.0 * k()), side + 6.0, 9)
 	Ui.hover_effect(b)

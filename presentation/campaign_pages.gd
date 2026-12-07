@@ -73,7 +73,7 @@ class Board extends ScreenOverlay:
 		col.add_child(view)
 		var enemy: String = CampaignCatalog.campaign(campaign_id)["enemy"]
 		view.setup(state, Looks.TERRAIN.get(enemy, Looks.TERRAIN["greek"]), enemy)
-		var note := "Your lands are red. " + ("Each side starts in its own region." if CampaignCatalog.battle_regions(battle)
-			else "The lands are dealt again each time the battle starts.")
+		var note := tr("Your lands are red.") + " " + (tr("Each side starts in its own region.") if CampaignCatalog.battle_regions(battle)
+			else tr("The lands are dealt again each time the battle starts."))
 		GodView.text(col, note, 15, k(), Color(1, 1, 1, 0.75), w, room(), HORIZONTAL_ALIGNMENT_CENTER)
 		back_row()

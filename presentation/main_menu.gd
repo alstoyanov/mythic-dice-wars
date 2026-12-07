@@ -29,18 +29,18 @@ func _ready() -> void:
 	Ui.title(_col, "Mythic Dice Wars")
 	_subtitle = Label.new()
 	if GameSettings.gods_on():
-		_subtitle.text = "%s — %s and %s" % [GodCatalog.pantheon(GameSettings.pantheon)["realm"],
-			GodCatalog.god(GameSettings.primary)["name"], GodCatalog.god(GameSettings.secondary)["name"]]
+		_subtitle.text = tr("%s — %s and %s") % [tr(GodCatalog.pantheon(GameSettings.pantheon)["realm"]),
+			tr(GodCatalog.god(GameSettings.primary)["name"]), tr(GodCatalog.god(GameSettings.secondary)["name"])]
 	else:
-		_subtitle.text = "%s — Classic wars, no gods" % GodCatalog.pantheon(GameSettings.pantheon)["realm"]
+		_subtitle.text = tr("%s — Classic wars, no gods") % tr(GodCatalog.pantheon(GameSettings.pantheon)["realm"])
 	_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_subtitle.modulate = Color(1, 1, 1, 0.75)
 	_col.add_child(_subtitle)
 
 	var current := _current_campaign()
 	var won := CampaignProgress.won_in(current["id"])
-	var progress := "All eight campaigns won" if CampaignProgress.is_complete(current["id"]) \
-		else "%s — battle %d of %d" % [current["title"], won + 1, CampaignCatalog.BATTLES]
+	var progress := tr("All eight campaigns won") if CampaignProgress.is_complete(current["id"]) \
+		else tr("%s — battle %d of %d") % [tr(current["title"]), won + 1, CampaignCatalog.BATTLES]
 	_banner = _card(_banner_picture(current["id"]), "Campaigns", progress,
 		"Eight campaigns in a chain, from Greece to the Great Ocean, on designed boards.",
 		func() -> void: get_tree().change_scene_to_file("res://presentation/campaigns.tscn"))
@@ -89,8 +89,9 @@ static func _current_campaign() -> Dictionary:
 
 ## "Mythic · 4 players · Medium"
 static func _quick_text() -> String:
-	return "%s · %d players · %s" % ["Mythic" if GameSettings.gods_on() else "Classic", GameSettings.players,
-		GameSettings.map_size.capitalize()]
+	var t := func(key: String) -> String: return TranslationServer.translate(key)
+	return t.call("%s · %d players · %s") % [t.call("Mythic" if GameSettings.gods_on() else "Classic"), GameSettings.players,
+		t.call(GameSettings.map_size.capitalize())]
 
 
 ## The campaign's painting, with the campaigns' icon at its left once painted.
@@ -128,7 +129,7 @@ func _icon(icon_name: String) -> Control:
 func _card(picture: Control, title_text: String, sub: String, tip: String, on_press: Callable) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
-	b.tooltip_text = tip
+	b.tooltip_text = tr(tip)
 	b.pressed.connect(on_press)
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -143,7 +144,7 @@ func _card(picture: Control, title_text: String, sub: String, tip: String, on_pr
 	box.add_child(picture)
 	for t in [title_text, sub]:
 		var l := Label.new()
-		l.text = t
+		l.text = tr(t)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.clip_text = true
 		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

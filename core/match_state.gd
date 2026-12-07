@@ -263,23 +263,23 @@ func _parts(p: int) -> Array:
 	var player := players[p]
 	var primary := GodCatalog.god(player.primary)
 	if not primary.is_empty():
-		out.append(["%s · %s" % [primary.get("name", ""), primary.get("boon_name", "")], primary.get("boon", {})])
+		out.append([tr("%s · %s") % [tr(primary.get("name", "")), tr(primary.get("boon_name", ""))], primary.get("boon", {})])
 	if player.secondary_awake:
 		var secondary := GodCatalog.god(player.secondary)
 		if not secondary.is_empty():
-			out.append(["%s · %s" % [secondary.get("name", ""), secondary.get("boon_name", "")], secondary.get("boon", {})])
+			out.append([tr("%s · %s") % [tr(secondary.get("name", "")), tr(secondary.get("boon_name", ""))], secondary.get("boon", {})])
 			if not player.bane_lifted:
-				out.append(["%s · %s" % [secondary.get("name", ""), secondary.get("bane_name", "")], secondary.get("bane", {})])
+				out.append([tr("%s · %s") % [tr(secondary.get("name", "")), tr(secondary.get("bane_name", ""))], secondary.get("bane", {})])
 	for id in player.rites:
 		var r := Rites.rite(id)
 		if r.has("fx"):
-			out.append(["Rite · %s" % r["name"], r["fx"]])
+			out.append([tr("Rite · %s") % tr(r["name"]), r["fx"]])
 	if age >= 0:
 		out.append([Ages.age_name(age, look), Ages.FX[age]])
 	if omen != "":
 		var o := Omens.omen(omen)
 		if not (o["fx"] as Dictionary).is_empty():
-			out.append(["Omen · %s" % o["name"], o["fx"]])
+			out.append([tr("Omen · %s") % tr(o["name"]), o["fx"]])
 	_parts_cache[p] = out
 	return out
 
@@ -360,9 +360,9 @@ func miracle_of(god_id: String) -> Dictionary:
 ## "Zeus · Thunderbolt", or "Rite · Call the Storm".
 func miracle_name(god_id: String) -> String:
 	if god_id.begins_with(Rites.MIRACLE_PREFIX):
-		return "Rite · %s" % Rites.rite(god_id.trim_prefix(Rites.MIRACLE_PREFIX)).get("name", "")
+		return tr("Rite · %s") % tr(Rites.rite(god_id.trim_prefix(Rites.MIRACLE_PREFIX)).get("name", ""))
 	var g := GodCatalog.god(god_id)
-	return "%s · %s" % [g.get("name", ""), g.get("boon_name", "")]
+	return tr("%s · %s") % [tr(g.get("name", "")), tr(g.get("boon_name", ""))]
 
 
 # --- Queries ----------------------------------------------------------------------------------
@@ -473,20 +473,20 @@ func can_reach(from: int, to: int) -> bool:
 ## Why `from` may not attack `to` ("" = it may).
 func attack_block_reason(from: int, to: int) -> String:
 	if from < 0 or to < 0 or owners[from] != current:
-		return "Choose one of your territories."
+		return tr("Choose one of your territories.")
 	if owners[to] == current:
-		return "That territory is already yours."
+		return tr("That territory is already yours.")
 	if not can_reach(from, to):
-		return "You can only attack a neighbouring territory."
+		return tr("You can only attack a neighbouring territory.")
 	if not can_see(current, to):
-		return "That territory is hidden by the fog of war."
+		return tr("That territory is hidden by the fog of war.")
 	if dice[from] < 2:
-		return "A territory needs at least 2 dice to attack."
+		return tr("A territory needs at least 2 dice to attack.")
 	if attacks_left(current) == 0:
-		return "%s: no attacks left this turn (at most %d). End your turn." % [
+		return tr("%s: no attacks left this turn (at most %d). End your turn.") % [
 			_limit_name(current), int(_fx(current, "max_attacks", 999))]
 	if _fx(current, "no_attack_stronger", false) and dice[to] > dice[from]:
-		return "Cold Patience: you may not attack a larger army."
+		return tr("%s: you may not attack a larger army.") % source_names(current, "no_attack_stronger")
 	return ""
 
 
@@ -502,7 +502,7 @@ func attacks_left(p: int) -> int:
 ## The name of the bane that limits player `p`'s attacks (for messages).
 func _limit_name(p: int) -> String:
 	var g := GodCatalog.god(players[p].secondary)
-	return g.get("bane_name", "Your oath") if g.get("bane", {}).has("max_attacks") else "Your oath"
+	return tr(g.get("bane_name", "Your oath")) if g.get("bane", {}).has("max_attacks") else tr("Your oath")
 
 
 func can_attack(from: int, to: int) -> bool:
@@ -543,20 +543,20 @@ func attack_modifiers(from: int, to: int) -> Dictionary:
 	att.append_array(sources(a, "attack_bonus"))
 	if attacks_this_turn == 0:
 		for x in sources(a, "first_attack_bonus"):
-			att.append([x[0] + " (first attack)", x[1]])
+			att.append([tr("%s (first attack)") % x[0], x[1]])
 	if dice[from] < dice[to]:
 		for x in sources(a, "underdog_bonus"):
-			att.append([x[0] + " (larger army)", x[1]])
+			att.append([tr("%s (larger army)") % x[0], x[1]])
 	if dice[from] >= cap_of(from):
 		for x in sources(a, "full_stack_bonus"):
-			att.append([x[0] + " (full stack)", x[1]])
+			att.append([tr("%s (full stack)") % x[0], x[1]])
 	if champion_at(from) == Forge.HERO:
-		att.append(["%s (hero, level %d)" % [Heroes.hero_name(players[a].pantheon), players[a].hero_level], players[a].hero_level])
+		att.append([tr("%s (hero, level %d)") % [Heroes.hero_name(players[a].pantheon), players[a].hero_level], players[a].hero_level])
 	def.append_array(sources(d, "defense_bonus"))
 	if wards.has(to) and wards[to]["player"] == d:
-		def.append([str(wards[to].get("source", "Ward")) + " (ward)", wards[to]["bonus"]])
+		def.append([tr("%s (ward)") % tr(str(wards[to].get("source", "Ward"))), wards[to]["bonus"]])
 	if champion_at(to) == Forge.HERO:
-		def.append(["%s (hero, level %d)" % [Heroes.hero_name(players[d].pantheon), players[d].hero_level], players[d].hero_level])
+		def.append([tr("%s (hero, level %d)") % [Heroes.hero_name(players[d].pantheon), players[d].hero_level], players[d].hero_level])
 	return {"attack": att, "defense": def}
 
 
@@ -613,11 +613,11 @@ func attack(from: int, to: int, rng: RandomNumberGenerator) -> Dictionary:
 	attacks_this_turn += 1
 	var notes := {"attack": [], "defense": []}
 	if int(_fx(a, "min_attack_face", 1)) >= 2:
-		notes["attack"].append("%s: no 1s" % source_names(a, "min_attack_face"))
+		notes["attack"].append(tr("%s: no 1s") % source_names(a, "min_attack_face"))
 	if _fx(a, "reroll_ones_attack", false):
-		notes["attack"].append("%s: 1s rolled again" % source_names(a, "reroll_ones_attack"))
+		notes["attack"].append(tr("%s: 1s rolled again") % source_names(a, "reroll_ones_attack"))
 	if _fx(d, "reroll_ones_defense", false):
-		notes["defense"].append("%s: 1s rolled again" % source_names(d, "reroll_ones_defense"))
+		notes["defense"].append(tr("%s: 1s rolled again") % source_names(d, "reroll_ones_defense"))
 	if Forge.is_forged(att_champion):
 		notes["attack"].append("%s (%s)" % [Forge.NAMES[att_champion], Forge.TEXT[att_champion]])
 	if Forge.is_forged(def_champion):
@@ -628,9 +628,9 @@ func attack(from: int, to: int, rng: RandomNumberGenerator) -> Dictionary:
 			var why: Array[String] = []
 			for x in sources(a, "attack_wins_ties") + sources(d, "defense_loses_ties"):
 				why.append(x[0])
-			tie = "A tie, won by the attacker: %s" % ", ".join(why)
+			tie = tr("A tie, won by the attacker: %s") % ", ".join(why)
 		else:
-			tie = "A tie: the defender holds"
+			tie = tr("A tie: the defender holds")
 	var result := {
 		"from": from, "to": to, "attacker": a, "defender": d, "won": won,
 		"attack_rolls": att[0], "defense_rolls": def[0], "attack_rerolled": att[1], "defense_rerolled": def[1],
@@ -645,26 +645,26 @@ func attack(from: int, to: int, rng: RandomNumberGenerator) -> Dictionary:
 		# The defender's champion is lost with the land; the attacker's leads the charge.
 		if def_champion == Forge.HERO:
 			players[d].hero_down = Heroes.RETURN_TURNS
-			result["after"].append("%s falls, and will return in %d turns" % [Heroes.hero_name(players[d].pantheon), Heroes.RETURN_TURNS])
+			result["after"].append(tr("%s falls, and will return in %d turns") % [Heroes.hero_name(players[d].pantheon), Heroes.RETURN_TURNS])
 			result["events"].append({"type": "hero_fell", "player": d})
 		elif def_champion != "":
-			result["after"].append("The %s is destroyed" % Forge.NAMES[def_champion].to_lower())
+			result["after"].append(tr("%s destroyed") % tr(Forge.NAMES[def_champion]))
 			result["events"].append({"type": "forged_lost", "player": d, "kind": def_champion})
 		champions.erase(to)
 		if att_champion != "":
 			champions.erase(from)
 			champions[to] = att_champion
 		if built.has(to) and HolySites.STANDING.has(sites[to]):  # the Oracle changes hands with its land
-			result["after"].append("%s takes %s" % [players[a].name, HolySites.site_name(sites[to], look)])
+			result["after"].append(tr("%s takes %s") % [players[a].name, HolySites.site_name(sites[to], look)])
 			result["events"].append({"type": "site_taken", "player": a, "from_player": d, "kind": sites[to]})
 		elif built.has(to):  # the defender's site is razed; the new holder may build their own
 			built.erase(to)
-			result["after"].append("%s is razed" % HolySites.site_name(sites[to], look))
+			result["after"].append(tr("%s is razed") % HolySites.site_name(sites[to], look))
 			result["events"].append({"type": "site_razed", "player": a, "from_player": d, "kind": sites[to]})
 		var bonus: int = _fx(a, "conquest_bonus") if conquests_this_turn == 0 else 0
 		dice[to] = mini(moving + bonus, cap_of(to))
 		if bonus > 0 and dice[to] > moving:
-			result["after"].append("%s: +%d die on the conquered land" % [source_names(a, "conquest_bonus"), dice[to] - moving])
+			result["after"].append(tr("%s: +%d die on the conquered land") % [source_names(a, "conquest_bonus"), dice[to] - moving])
 		conquests_this_turn += 1
 		dice[from] = 1
 		result["gains"][to] = dice[to]
@@ -687,7 +687,7 @@ func attack(from: int, to: int, rng: RandomNumberGenerator) -> Dictionary:
 			var before := dice[to]
 			dice[to] = mini(dice[to] + reward, cap_of(to))
 			result["gains"][to] = dice[to] - before
-			result["after"].append("%s: +%d die for holding" % [source_names(d, "defend_reward"), dice[to] - before])
+			result["after"].append(tr("%s: +%d die for holding") % [source_names(d, "defend_reward"), dice[to] - before])
 		if def_champion == Forge.HERO:
 			_hero_victory(d, result)
 		var hubris: int = _fx(a, "hubris")
@@ -701,7 +701,7 @@ func attack(from: int, to: int, rng: RandomNumberGenerator) -> Dictionary:
 				var lost := mini(hubris, dice[t] - 1)
 				dice[t] -= lost
 				result["losses"][t] = lost
-				result["after"].append("%s: another territory loses %d" % [source_names(a, "hubris"), lost])
+				result["after"].append(tr("%s: another territory loses %d") % [source_names(a, "hubris"), lost])
 	return result
 
 
@@ -712,7 +712,7 @@ func _hero_victory(p: int, result: Dictionary) -> void:
 	var level := Heroes.level_for(player.hero_xp)
 	if level > player.hero_level:
 		player.hero_level = level
-		result["after"].append("%s reaches level %d" % [Heroes.hero_name(player.pantheon), level])
+		result["after"].append(tr("%s reaches level %d") % [Heroes.hero_name(player.pantheon), level])
 		result["events"].append({"type": "hero_level", "player": p, "level": level})
 
 
@@ -752,32 +752,32 @@ func _enforce_caps(p: int) -> void:
 func miracle_block_reason(god_id: String, target: int = -1) -> String:
 	var p := players[current]
 	if not miracle_gods(current).has(god_id):
-		return "That god grants no miracle."
+		return tr("That god grants no miracle.")
 	var m := miracle_of(god_id)
 	if p.miracles_used.has(god_id):
-		return "Already used this turn."
+		return tr("Already used this turn.")
 	if _fx(current, "no_miracles", false):
-		return "%s: no miracles this round." % source_names(current, "no_miracles")
+		return tr("%s: no miracles this round.") % source_names(current, "no_miracles")
 	if p.favor < int(m["cost"]):
-		return "Needs %d favour." % m["cost"]
+		return tr("Needs %d favour.") % m["cost"]
 	if target < 0:
 		return ""
 	if not can_see(current, target):
-		return "That territory is hidden by the fog of war."
+		return tr("That territory is hidden by the fog of war.")
 	match m["kind"]:
 		"smite":
 			if owners[target] == current:
-				return "Choose an enemy territory."
+				return tr("Choose an enemy territory.")
 			if dice[target] <= 1:
-				return "That territory has only 1 die."
+				return tr("That territory has only 1 die.")
 		"bless":
 			if owners[target] != current:
-				return "Choose one of your territories."
+				return tr("Choose one of your territories.")
 			if dice[target] >= cap_of(target):
-				return "That territory is full."
+				return tr("That territory is full.")
 		"ward":
 			if owners[target] != current:
-				return "Choose one of your territories."
+				return tr("Choose one of your territories.")
 	return ""
 
 
@@ -806,15 +806,15 @@ func cast_miracle(god_id: String, target: int) -> Dictionary:
 ## Why the current player may not buy rite `id` now ("" = may).
 func rite_block_reason(id: String) -> String:
 	if not has_rule(Mechanics.RITES):
-		return "Rites are not part of this war."
+		return tr("Rites are not part of this war.")
 	var p := players[current]
 	if p.rite_this_turn:
-		return "One rite per turn."
+		return tr("One rite per turn.")
 	var why := Rites.block_reason(id, p.rites)
 	if why != "":
 		return why
 	if p.favor < Rites.cost(id):
-		return "Needs %d favour." % Rites.cost(id)
+		return tr("Needs %d favour.") % Rites.cost(id)
 	return ""
 
 
@@ -847,20 +847,20 @@ func forge_cost(_p: int) -> int:
 ## turn and the favour).
 func forge_block_reason(kind: String, target: int = -1) -> String:
 	if not has_rule(Mechanics.FORGE):
-		return "Forged dice are not part of this war."
+		return tr("Forged dice are not part of this war.")
 	if not Forge.is_forged(kind):
-		return "No such die."
+		return tr("No such die.")
 	var p := players[current]
 	if p.forged_this_turn:
-		return "One forged die per turn."
+		return tr("One forged die per turn.")
 	if p.favor < forge_cost(current):
-		return "Needs %d favour." % forge_cost(current)
+		return tr("Needs %d favour.") % forge_cost(current)
 	if target < 0:
 		return ""
 	if owners[target] != current:
-		return "Choose one of your territories."
+		return tr("Choose one of your territories.")
 	if champions.has(target):
-		return "That stack already has a champion die."
+		return tr("That stack already has a champion die.")
 	return ""
 
 
@@ -879,19 +879,19 @@ func forge(kind: String, target: int) -> Dictionary:
 ## the hero and the turn).
 func march_block_reason(to: int = -1) -> String:
 	if not has_rule(Mechanics.HEROES):
-		return "Heroes are not part of this war."
+		return tr("Heroes are not part of this war.")
 	var p := players[current]
 	var at := hero_at(current)
 	if at < 0:
-		return "Your hero has fallen; it returns at your capital."
+		return tr("Your hero has fallen; it returns at your capital.")
 	if p.marched:
-		return "Your hero has already marched this turn."
+		return tr("Your hero has already marched this turn.")
 	if to < 0:
 		return ""
 	if owners[to] != current or not map.are_adjacent(at, to):
-		return "Choose one of your territories next to your hero."
+		return tr("Choose one of your territories next to your hero.")
 	if champions.has(to):
-		return "That stack already has a champion die."
+		return tr("That stack already has a champion die.")
 	return ""
 
 
@@ -909,7 +909,7 @@ func march(to: int) -> Dictionary:
 ## whether they hold a ground to build on and the favour for it).
 func build_block_reason(t: int = -1) -> String:
 	if not has_rule(Mechanics.SITES):
-		return "Holy sites are not part of this war."
+		return tr("Holy sites are not part of this war.")
 	var p := players[current]
 	if t < 0:
 		var cheapest := -1
@@ -918,16 +918,16 @@ func build_block_reason(t: int = -1) -> String:
 				var cost: int = HolySites.BUILD_COST.get(sites[g], 0)
 				cheapest = cost if cheapest < 0 else mini(cheapest, cost)
 		if cheapest < 0:
-			return "You hold no sacred ground to build on."
-		return "" if p.favor >= cheapest else "Needs %d favour." % cheapest
+			return tr("You hold no sacred ground to build on.")
+		return "" if p.favor >= cheapest else tr("Needs %d favour.") % cheapest
 	if not sites.has(t):
-		return "Only a sacred ground can carry a site."
+		return tr("Only a sacred ground can carry a site.")
 	if owners[t] != current:
-		return "Choose a sacred ground of yours."
+		return tr("Choose a sacred ground of yours.")
 	if built.has(t) or not HolySites.BUILD_COST.has(sites[t]):
-		return "%s already stands here." % HolySites.site_name(sites[t], look)
+		return tr("%s already stands here.") % HolySites.site_name(sites[t], look)
 	if p.favor < HolySites.BUILD_COST[sites[t]]:
-		return "Needs %d favour." % HolySites.BUILD_COST[sites[t]]
+		return tr("Needs %d favour.") % HolySites.BUILD_COST[sites[t]]
 	return ""
 
 

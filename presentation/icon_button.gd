@@ -147,7 +147,7 @@ static func glyph(kind: Icon, size: float, tip: String = "") -> Control:
 func _init(kind: Icon = Icon.PLAY, is_primary: bool = false, tip: String = "") -> void:
 	icon_kind = kind
 	primary = is_primary
-	tooltip_text = tip
+	tooltip_text = tr(tip)
 	theme_type_variation = "IconButtonPrimary" if is_primary else "IconButton"
 	custom_minimum_size = Vector2(76, 76) if is_primary else Vector2(60, 60)
 	focus_mode = Control.FOCUS_NONE
