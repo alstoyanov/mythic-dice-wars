@@ -106,7 +106,7 @@ func _card(c: Dictionary) -> Button:
 			vs.modulate = Color(1, 1, 1, 0.7)
 			vs.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			dice_row.add_child(vs)
-	var title := _label(box, c["title"])
+	var title := _label(box, tr(c["title"]))
 	title.add_theme_color_override("font_color", UiTheme.current_palette()["accent"])
 	var who := _label(box, tr("%s against %s") % [tr(GodCatalog.pantheon(c["player"])["name"]), tr(GodCatalog.pantheon(c["enemy"])["name"])])
 	var status := "Locked"

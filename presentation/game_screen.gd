@@ -645,16 +645,16 @@ func _campaign_end(won: bool) -> void:
 	if won:
 		CampaignProgress.record_victory()
 		Sound.play_later("win", 0.4)
-		_end.play_win(tr("Victory!"), b["name"])
+		_end.play_win(tr("Victory!"), tr(b["name"]))
 		if state.decided_winner >= 0:
-			_say(tr("%s: you held the most land, and %s is won.") % [Ages.end_name(state.look), b["name"]])
+			_say(tr("%s: you held the most land, and %s is won.") % [Ages.end_name(state.look), tr(b["name"])])
 		else:
-			_say(tr("You won %s in %d rounds.") % [b["name"], state.round_number])
+			_say(tr("You won %s in %d rounds.") % [tr(b["name"]), state.round_number])
 		var go := _layout.add_button(tr("Continue"), _to_campaign)
 		go.custom_minimum_size.x = 150
 	else:
 		Sound.play_later("lose", 0.4)
-		_end.play_lose(tr("Defeat"), b["name"])
+		_end.play_lose(tr("Defeat"), tr(b["name"]))
 		if state.decided_winner >= 0 and not state.players[human].eliminated:
 			_say(tr("%s crowned %s. The board stays the same; the lands and dice are dealt again.") % [
 				Ages.end_name(state.look), state.players[state.decided_winner].name])

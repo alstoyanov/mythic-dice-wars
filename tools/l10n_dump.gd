@@ -62,11 +62,24 @@ func _init() -> void:
 	ui.append_array(GameSettings.HOLD_NAMES)
 	for c in CampaignCatalog.CAMPAIGNS:
 		ui.append(str(c["title"]))
+	# The campaigns' battle names and stories (a table of their own).
+	var campaigns: Array[String] = []
+	for c in CampaignCatalog.CAMPAIGNS:
+		var id: String = c["id"]
+		campaigns.append(CampaignStory.intro(id))
+		for i in CampaignCatalog.BATTLES:
+			campaigns.append(str(CampaignCatalog.battle(id, i)["name"]))
+			campaigns.append(CampaignStory.briefing(id, i))
+			campaigns.append(CampaignStory.victory(id, i))
+		campaigns.append(CampaignStory.outro(id))
 	ui.append_array(CampaignCatalog.DIFFICULTIES)
+	var obstacles: Dictionary = load("res://presentation/campaign_screen.gd").OBSTACLE_NAMES
+	for k in obstacles:
+		ui.append(str(obstacles[k]))
 	for size in MapGenerator.SIZES:
 		ui.append(str(size).capitalize())
 
-	var data := {"gods": _clean(gods), "lore": _clean(lore), "ui": _clean(ui)}
+	var data := {"gods": _clean(gods), "lore": _clean(lore), "ui": _clean(ui), "campaigns": _clean(campaigns)}
 	var f := FileAccess.open(out, FileAccess.WRITE)
 	f.store_string(JSON.stringify(data, "\t"))
 	f.close()

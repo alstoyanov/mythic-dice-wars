@@ -157,7 +157,7 @@ func _fill_brief() -> void:
 			line += " " + (tr("Here the calendar runs only to %s.") % last if plan["long_count"] else
 				tr("Here the calendar runs only to %s, and the war is won by conquest alone.") % last)
 		_text(line, 14, Color(1.0, 0.92, 0.7), w)
-	_text(CampaignStory.briefing(_id, _selected), 15, Color.WHITE, w)
+	_text(tr(CampaignStory.briefing(_id, _selected)), 15, Color.WHITE, w)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	_brief.add_child(row)
@@ -227,36 +227,36 @@ func _story_on_arrival() -> void:
 	if CampaignProgress.pending == "victory" and CampaignProgress.battle >= 0:
 		var i := CampaignProgress.battle
 		CampaignProgress.pending = ""
-		var page := _open(CampaignPages.Story.new(_id, CampaignCatalog.battle(_id, i)["name"], CampaignStory.victory(_id, i)))
+		var page := _open(CampaignPages.Story.new(_id, tr(CampaignCatalog.battle(_id, i)["name"]), tr(CampaignStory.victory(_id, i))))
 		if i == CampaignCatalog.BATTLES - 1:
 			await page.closed
 			_show_ending()
 		return
 	if not CampaignProgress.seen.get(_id, false):
 		CampaignProgress.mark_seen(_id)
-		_open(CampaignPages.Story.new(_id, c["title"], CampaignStory.intro(_id)))
+		_open(CampaignPages.Story.new(_id, tr(c["title"]), tr(CampaignStory.intro(_id))))
 
 
 func _show_ending() -> void:
 	var c := CampaignCatalog.campaign(_id)
-	var text := CampaignStory.outro(_id)
+	var text := tr(CampaignStory.outro(_id))
 	var next := CampaignCatalog.index_of(_id) + 1
 	if next < CampaignCatalog.CAMPAIGNS.size():
 		text += "\n\n" + tr("The next campaign is open: %s.") % tr(CampaignCatalog.CAMPAIGNS[next]["title"])
 	else:
 		text += "\n\n" + tr("Every campaign is won.")
-	_open(CampaignPages.Story.new(_id, c["title"], text))
+	_open(CampaignPages.Story.new(_id, tr(c["title"]), text))
 
 
 ## The story so far: the opening, every battle won, and the ending once it is won.
 func _show_story_so_far() -> void:
 	var c := CampaignCatalog.campaign(_id)
-	var text := CampaignStory.intro(_id)
+	var text := tr(CampaignStory.intro(_id))
 	for i in CampaignProgress.won_in(_id):
-		text += "\n\n%s. %s" % [CampaignCatalog.battle(_id, i)["name"], CampaignStory.victory(_id, i)]
+		text += "\n\n%s. %s" % [tr(CampaignCatalog.battle(_id, i)["name"]), tr(CampaignStory.victory(_id, i))]
 	if CampaignProgress.is_complete(_id):
-		text += "\n\n" + CampaignStory.outro(_id)
-	_open(CampaignPages.Story.new(_id, c["title"], text))
+		text += "\n\n" + tr(CampaignStory.outro(_id))
+	_open(CampaignPages.Story.new(_id, tr(c["title"]), text))
 
 
 func _open(page: ScreenOverlay) -> ScreenOverlay:

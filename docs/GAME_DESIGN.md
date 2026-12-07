@@ -541,11 +541,11 @@ Feedback: the attackable neighbours pulse orange, the selection is lifted and ou
 
 ### 9.5 Localisation [POC]
 Ten languages, the same as Chasm of Knights': English, Spanish, German, French, Italian, Portuguese, Russian, Bulgarian, Chinese and Japanese. The language is chosen with the flags at the top of Settings; on the first start it follows the computer's language (English if the game does not have it).
-- **How:** the English texts are the keys (`tr()` in nodes, `Localization.t()` or `TranslationServer.translate()` in static code and the core's catalogs). `Localization` (session/localization.gd) registers one `Translation` per language from three tables in session/l10n/: `LocaleUi` (menus, the war, the battles, the help pages, the lobby), `LocaleGods` (pantheons, gods, their titles, boons and banes, heroes, the mythic rules' names and effects) and `LocaleLore` (the Book of the Gods' stories and "Did you know?"). Each entry is `"English": [es, de, fr, bg, ru, it, pt, zh, ja]`.
+- **How:** the English texts are the keys (`tr()` in nodes, `Localization.t()` or `TranslationServer.translate()` in static code and the core's catalogs). `Localization` (session/localization.gd) registers one `Translation` per language from four tables in session/l10n/: `LocaleUi` (menus, the war, the battles, the help pages, the lobby), `LocaleGods` (pantheons, gods, their titles, boons and banes, heroes, the mythic rules' names and effects), `LocaleLore` (the Book of the Gods' stories and "Did you know?") and `LocaleCampaigns` (the campaigns' battle names, briefings, victories, openings and endings). Each entry is `"English": [es, de, fr, bg, ru, it, pt, zh, ja]`.
 - **Formatted texts** are translated first and formatted after (`tr("%d lands") % n`), so every translation keeps the same placeholders in the same order (Godot has no positional `%1$s`).
 - **Checking:** `python tools/l10n_keys.py` dumps the catalogs (tools/l10n_dump.gd), scans the scripts for texts and lists every text a table is missing, and every table key no longer used.
 - **Fonts:** PT Serif covers the Latin and Cyrillic languages. Chinese and Japanese use Noto Serif SC and JP cut down to the characters the tables use (about 0.5 MB each) by `python tools/make_cjk_fonts.py`; run it again after changing the tables.
-- **Not translated (yet):** the campaigns' stories, briefings and battle names. God names keep their usual form in each language (Zeus, Зевс, 宙斯, ゼウス).
+- God names keep their usual form in each language (Zeus, Зевс, 宙斯, ゼウス).
 - Long captions on the New War tiles shrink, then wrap onto two lines, so German and Russian fit on a phone.
 
 ---
@@ -649,7 +649,7 @@ ai/
   ai_player.gd       AiPlayer: attack and miracle choice per level
 session/
   game_settings.gd   GameSettings: preferences + last war choices (user://settings.cfg)
-  localization.gd    Localization: the languages, and the translation tables in l10n/ (locale_ui, locale_gods, locale_lore)
+  localization.gd    Localization: the languages, and the translation tables in l10n/ (locale_ui, locale_gods, locale_lore, locale_campaigns)
   campaign_progress.gd   CampaignProgress: battles won, difficulty, the campaign gods (user://campaigns.cfg)
 presentation/
   ui.gd, ui_theme.gd, icon_button.gd, menu_backdrop.gd, game_layout.gd, end_overlay.gd, app_window.gd

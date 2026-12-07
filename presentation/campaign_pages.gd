@@ -64,7 +64,7 @@ class Board extends ScreenOverlay:
 		state = match_state
 
 	func _build() -> void:
-		GodView.title(col, CampaignCatalog.battle(campaign_id, battle)["name"], fit)
+		GodView.title(col, tr(CampaignCatalog.battle(campaign_id, battle)["name"]), fit)
 		var view := RealmView.new()
 		view.interactive = false
 		var screen := Ui.usable_size()

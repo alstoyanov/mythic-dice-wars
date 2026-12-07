@@ -2,7 +2,7 @@ extends Node
 ## Opens every screen and saves a picture of each (needs a window, not --headless):
 ##   godot --path . res://tests/screenshots.tscn -- --out=<folder> [--size=1280x800] [--pantheon=norse] [--grid=hex] [--fog=on|off]
 ##     [--screens=new_war,god_book] (only these; a list without game_screen skips the war's pictures) [--players=8]
-##     [--campaign=long_winter[:<battle 1-6>]] (the campaign screen shows it, the war is its battle)
+##     [--campaign=long_winter[:<battle 1-6>]] (the campaign screen shows it, opened in memory; the war is its battle)
 ##     [--rules=classic|gods|mythic|sites,heroes,...] (Classic: no gods; gods: Mythic without mechanics) [--map=small|medium|large|epic]
 ##     [--lang=de] (a code of Localization.LANGUAGES; not saved to the settings)
 ## Also a smoke test: a script error on any screen shows in the output.
@@ -77,6 +77,12 @@ func _run() -> void:
 			var parts := arg.get_slice("=", 1).split(":")
 			campaign = parts[0]
 			battle = int(parts[1]) - 1 if parts.size() > 1 else 0
+	if campaign != "":  # open it and its battle, in memory only: its opening counts as seen, so nothing is saved
+		CampaignProgress.ensure_loaded()
+		for c in CampaignCatalog.CAMPAIGNS.slice(0, CampaignCatalog.index_of(campaign)):
+			CampaignProgress.won[c["id"]] = CampaignCatalog.BATTLES
+		CampaignProgress.won[campaign] = maxi(CampaignProgress.won_in(campaign), battle)
+		CampaignProgress.seen[campaign] = true
 	for screen in screens:
 		if screen == "campaign_screen" or (screen == "game_screen" and campaign != ""):
 			CampaignProgress.campaign = campaign if campaign != "" else "long_winter"

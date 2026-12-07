@@ -4,7 +4,8 @@ extends RefCounted
 ## code and the catalogs are the translation keys, so English needs no table: a text without a
 ## translation is shown as it is. The tables (session/l10n/) hold the other nine, in the order of
 ## TRANSLATED: LocaleUi (menus, the war, the help), LocaleGods (pantheons, gods, rules' names and
-## effects) and LocaleLore (the Book of the Gods' stories). Texts built with % are translated first and
+## effects), LocaleLore (the Book of the Gods' stories) and LocaleCampaigns (the
+## campaigns' battle names, briefings and stories). Texts built with % are translated first and
 ## formatted after, e.g. tr("%d lands") % 3, so every translation keeps the same placeholders in order.
 
 ## code and the language's own name (what its speakers call it).
@@ -27,7 +28,7 @@ static var _installed := false
 
 
 static func tables() -> Array[Dictionary]:
-	return [LocaleUi.DATA, LocaleGods.DATA, LocaleLore.DATA]
+	return [LocaleUi.DATA, LocaleGods.DATA, LocaleLore.DATA, LocaleCampaigns.DATA]
 
 
 ## Registers the translations with the engine (once).

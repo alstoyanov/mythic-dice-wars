@@ -20,9 +20,10 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GODOT = os.environ.get("GODOT", "C:/Users/Alexander/Documents/Godot/ide/Godot_v4.7.2-stable_win64_console.exe")
-TABLES = {"ui": "session/l10n/locale_ui.gd", "gods": "session/l10n/locale_gods.gd", "lore": "session/l10n/locale_lore.gd"}
+TABLES = {"ui": "session/l10n/locale_ui.gd", "gods": "session/l10n/locale_gods.gd", "lore": "session/l10n/locale_lore.gd",
+          "campaigns": "session/l10n/locale_campaigns.gd"}
 CODE_DIRS = ["core", "presentation", "session", "ai"]
-SKIP_FILES = {"god_catalog.gd", "god_lore.gd", "campaign_story.gd", "locale_ui.gd", "locale_gods.gd", "locale_lore.gd",
+SKIP_FILES = {"god_catalog.gd", "god_lore.gd", "campaign_story.gd", "locale_ui.gd", "locale_gods.gd", "locale_lore.gd", "locale_campaigns.gd",
               "localization.gd"}
 
 STRING = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
@@ -116,8 +117,8 @@ def table_keys(rel):
 def main():
     catalog = catalog_keys()
     code = code_keys()
-    wanted = {"gods": list(catalog["gods"]), "lore": list(catalog["lore"]), "ui": list(catalog["ui"])}
-    placed = set(wanted["gods"]) | set(wanted["lore"]) | set(wanted["ui"])
+    wanted = {t: list(catalog[t]) for t in ("gods", "lore", "ui", "campaigns")}
+    placed = set().union(*wanted.values())
     for k in code:
         if k not in placed:
             wanted["ui"].append(k)
