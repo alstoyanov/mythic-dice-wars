@@ -10,8 +10,11 @@ Needs: SCons (pip install scons; run this script with that Python), git, the And
 the NDK version the Godot source asks for (platform/android/java/app/config.gradle), and JDK 17
 (JAVA_HOME). ANDROID_HOME defaults to %LOCALAPPDATA%/Android/Sdk.
 
-Writes build/android_templates/android_release.apk and android_debug.apk; the Android export
-preset points at them (custom_template/release and custom_template/debug).
+Writes build/android_templates/android_release.apk and android_debug.apk (the "Android" export preset
+points at them: custom_template/release and custom_template/debug) and android_source.zip, the Gradle
+build template with the same engine (the "Google Play" preset: gradle_build/android_source_template; it
+is installed into android/ by exporting with --install-android-build-template, or Project > Install
+Android Build Template).
 Rebuild when the engine version changes (GODOT_TAG must match the editor) or when the game
 starts to use something left out below.
 """
@@ -92,8 +95,8 @@ def main():
 
     out = ROOT / "build" / "android_templates"
     out.mkdir(parents=True, exist_ok=True)
-    for target in targets:
-        name = "android_release.apk" if target == "template_release" else "android_debug.apk"
+    names = ["android_release.apk" if t == "template_release" else "android_debug.apk" for t in targets]
+    for name in names + ["android_source.zip"]:
         shutil.copy2(src / "bin" / name, out / name)
         print(f"{out / name}: {(out / name).stat().st_size / 1e6:.1f} MB")
 

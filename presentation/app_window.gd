@@ -57,6 +57,8 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		var scene := get_tree().current_scene
 		var path := scene.scene_file_path if scene != null else ""
+		if scene != null and ScreenOverlay.close_top(scene) != null:
+			return  # a page over the screen (the offer of the full game, a war's pages) closes first
 		if scene != null and scene.has_method("go_back"):
 			scene.go_back()
 		elif path == MENU_SCENE or path == SPLASH_SCENE or path == "":

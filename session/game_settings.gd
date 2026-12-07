@@ -113,6 +113,14 @@ static func ensure_loaded() -> void:
 	if not ["public", "friends", "private"].has(online_visibility):
 		online_visibility = "public"
 	_fix_gods()
+	keep_to_edition()
+
+
+## In the Play edition before the full game is bought, the player's own pantheon is a free one (an old
+## choice, or a refund; see Edition).
+static func keep_to_edition() -> void:
+	if Edition.is_pantheon_locked(pantheon):
+		set_pantheon(Edition.FREE_PANTHEONS[0])
 
 
 ## Keeps the chosen gods inside the chosen pantheon (after a pantheon change or an old save).

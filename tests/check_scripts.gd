@@ -19,6 +19,8 @@ func _ready() -> void:
 
 func _scripts(dir: String) -> Array[String]:
 	var out: Array[String] = []
+	if FileAccess.file_exists(dir.path_join(".gdignore")):  # not the project's (android/build, build/, store/)
+		return out
 	for sub in DirAccess.get_directories_at(dir):
 		if sub.begins_with(".") or sub == "addons":
 			continue

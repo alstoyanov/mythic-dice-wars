@@ -15,7 +15,7 @@ var _built_for := Vector2.ZERO
 func _ready() -> void:
 	CampaignProgress.ensure_loaded()
 	_id = CampaignProgress.campaign
-	if _id == "" or not CampaignProgress.is_open(_id):
+	if _id == "" or not CampaignProgress.is_playable(_id):
 		get_tree().change_scene_to_file.call_deferred("res://presentation/campaigns.tscn")
 		return
 	var c := CampaignCatalog.campaign(_id)
@@ -241,11 +241,18 @@ func _show_ending() -> void:
 	var c := CampaignCatalog.campaign(_id)
 	var text := tr(CampaignStory.outro(_id))
 	var next := CampaignCatalog.index_of(_id) + 1
-	if next < CampaignCatalog.CAMPAIGNS.size():
+	var locked := next < CampaignCatalog.CAMPAIGNS.size() and Edition.is_campaign_locked(CampaignCatalog.CAMPAIGNS[next]["id"])
+	if locked:
+		text += "\n\n" + tr("The journey goes on in the full game: %s.") % tr(CampaignCatalog.CAMPAIGNS[next]["title"])
+	elif next < CampaignCatalog.CAMPAIGNS.size():
 		text += "\n\n" + tr("The next campaign is open: %s.") % tr(CampaignCatalog.CAMPAIGNS[next]["title"])
 	else:
 		text += "\n\n" + tr("Every campaign is won.")
-	_open(CampaignPages.Story.new(_id, tr(c["title"]), text))
+	var page := _open(CampaignPages.Story.new(_id, tr(c["title"]), text))
+	if locked:  # the last free campaign is won: the offer of the full game, once the story is read
+		await page.closed
+		if is_inside_tree():
+			UnlockOffer.open(self)
 
 
 ## The story so far: the opening, every battle won, and the ending once it is won.

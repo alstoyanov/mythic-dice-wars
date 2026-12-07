@@ -66,9 +66,14 @@ static func is_open(id: String) -> bool:
 	return i == 0 or (i > 0 and is_complete(CampaignCatalog.CAMPAIGNS[i - 1]["id"]))
 
 
+## Whether the campaign can be played: open, and not one the full game unlocks (Edition, the Play edition).
+static func is_playable(id: String) -> bool:
+	return is_open(id) and not Edition.is_campaign_locked(id)
+
+
 ## Battles are played in order: the won ones and the next one are open.
 static func is_battle_open(id: String, i: int) -> bool:
-	return is_open(id) and i <= won_in(id)
+	return is_playable(id) and i <= won_in(id)
 
 
 ## The battle to show first on the campaign screen: the next one, or the last if all are won.

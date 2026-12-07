@@ -29,6 +29,8 @@ func _ready() -> void:
 					Ui.retheme(self, _backdrop)
 					Music.play(music_track())
 				_show_note(id))
+		if Edition.is_pantheon_locked(id):
+			UnlockOffer.lock(b)
 		b.mouse_entered.connect(func() -> void: _show_note(id))
 		b.mouse_exited.connect(func() -> void: _show_note(GameSettings.pantheon))
 	_note = WarSetup.note(_col)

@@ -69,12 +69,13 @@ func _layout() -> void:
 
 func _card(c: Dictionary) -> Button:
 	var id: String = c["id"]
-	var open := CampaignProgress.is_open(id)
+	var paid := Edition.is_campaign_locked(id)  # the full game unlocks it: the card opens the offer
+	var open := CampaignProgress.is_open(id) and not paid
 	var won := CampaignProgress.won_in(id)
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
-	b.disabled = not open
-	b.tooltip_text = tr(c["title"]) if open else tr("Win \"%s\" to open this campaign.") % tr(CampaignCatalog.CAMPAIGNS[CampaignCatalog.index_of(id) - 1]["title"])
+	b.disabled = not open and not paid
+	b.tooltip_text = tr(c["title"]) if open or paid else tr("Win \"%s\" to open this campaign.") % tr(CampaignCatalog.CAMPAIGNS[CampaignCatalog.index_of(id) - 1]["title"])
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
 	box.offset_left = 12.0
@@ -109,7 +110,7 @@ func _card(c: Dictionary) -> Button:
 	var title := _label(box, tr(c["title"]))
 	title.add_theme_color_override("font_color", UiTheme.current_palette()["accent"])
 	var who := _label(box, tr("%s against %s") % [tr(GodCatalog.pantheon(c["player"])["name"]), tr(GodCatalog.pantheon(c["enemy"])["name"])])
-	var status := "Locked"
+	var status := "Full game" if paid else "Locked"
 	if open:
 		status = "Won" if won >= CampaignCatalog.BATTLES else (tr("%d / %d battles") % [won, CampaignCatalog.BATTLES] if won > 0 else "New")
 	var state := _label(box, status)
@@ -117,15 +118,18 @@ func _card(c: Dictionary) -> Button:
 	b.set_meta("dice", dice)
 	b.set_meta("title", title)
 	b.set_meta("small", [who, state])
+	_cards.append(b)
+	Ui.hover_effect(b)
+	if paid:
+		UnlockOffer.lock(b)
+		return b
 	if not open:
 		b.modulate = Color(0.55, 0.55, 0.55)
-	Ui.hover_effect(b)
 	b.pressed.connect(func() -> void:
 		CampaignProgress.campaign = id
 		CampaignProgress.battle = -1
 		CampaignProgress.pending = ""
 		get_tree().change_scene_to_file("res://presentation/campaign_screen.tscn"))
-	_cards.append(b)
 	return b
 
 

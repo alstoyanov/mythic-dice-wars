@@ -39,6 +39,9 @@ its menu look). After it, the defeated pantheon becomes the player's for the nex
   lost by losing a replay).
 - Skirmish (New War), Quick War and online play stay as they are: every pantheon is free to play there from the
   start. The campaigns lock only themselves.
+- **The Google Play edition** (`Edition`, GAME_DESIGN §2) is free to start: campaigns 1 and 2 are open, 3–8 show
+  *Full game* and a padlock and open the offer of the full game. Winning campaign 2 ends with *The journey goes on
+  in the full game* and the offer.
 
 ## 3. Battles
 

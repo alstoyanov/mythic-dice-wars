@@ -3,7 +3,7 @@ extends Button
 ## A round button with an icon drawn in code (no image files), coloured from the current theme.
 ## `primary` makes it the main action of a screen (accent fill, larger).
 
-enum Icon { PLAY, BACK, NEXT, CLOSE, SETTINGS, HELP, QUIT, INFO, SOUND, MUSIC, BOOK, CREATURE, RESTART, ONLINE, PLAYERS, FOCUS }
+enum Icon { PLAY, BACK, NEXT, CLOSE, SETTINGS, HELP, QUIT, INFO, SOUND, MUSIC, BOOK, CREATURE, RESTART, ONLINE, PLAYERS, FOCUS, LOCK }
 
 var icon_kind: Icon = Icon.PLAY
 var primary: bool = false
@@ -121,6 +121,15 @@ class Glyph extends Control:
 				for i in 4:
 					var d := Vector2.from_angle(i * TAU / 4.0)
 					draw_line(c + d * r * 0.45, c + d * r * 1.15, col, w, true)
+			IconButton.Icon.LOCK:  # a padlock: the shackle over the body, a keyhole cut in it
+				var w := maxf(2.5, r * 0.3)
+				draw_arc(c + Vector2(0.0, -r * 0.2), r * 0.55, PI, TAU, 16, col, w, true)
+				for x in [-r * 0.55, r * 0.55]:
+					draw_line(c + Vector2(x, -r * 0.2), c + Vector2(x, r * 0.1), col, w, true)
+				draw_rect(Rect2(c + Vector2(-r * 0.9, r * 0.05), Vector2(r * 1.8, r * 1.15)), col)
+				var hole := col.darkened(0.75)
+				draw_circle(c + Vector2(0.0, r * 0.5), r * 0.2, hole)
+				draw_line(c + Vector2(0.0, r * 0.5), c + Vector2(0.0, r * 0.9), hole, r * 0.16, true)
 			IconButton.Icon.BACK:  # arrow pointing left
 				var w := maxf(3.0, r * 0.32)
 				draw_line(c + Vector2(r, 0.0), c + Vector2(-r * 0.85, 0.0), col, w, true)

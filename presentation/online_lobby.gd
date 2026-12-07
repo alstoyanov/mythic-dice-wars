@@ -168,7 +168,11 @@ func _gods_picker(col: Control) -> void:
 	var prim := OptionButton.new()
 	var sec := OptionButton.new()
 	for p in GodCatalog.PANTHEONS:
-		pan.add_item(p["name"])
+		if Edition.is_pantheon_locked(p["id"]):  # shown, but only the full game brings it
+			pan.add_item(tr("%s (full game)") % tr(p["name"]))
+			pan.set_item_disabled(pan.item_count - 1, true)
+		else:
+			pan.add_item(p["name"])
 	pan.select(maxi(0, GodCatalog.PANTHEONS.map(func(p: Dictionary) -> String: return p["id"]).find(GameSettings.pantheon)))
 	var fill := func() -> void:
 		for pair in [[prim, GodCatalog.PRIMARY, GameSettings.primary], [sec, GodCatalog.SECONDARY, GameSettings.secondary]]:

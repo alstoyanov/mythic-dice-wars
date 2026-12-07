@@ -4,7 +4,8 @@ extends Node
 ##     [--screens=new_war,god_book] (only these; a list without game_screen skips the war's pictures) [--players=8]
 ##     [--campaign=long_winter[:<battle 1-6>]] (the campaign screen shows it, opened in memory; the war is its battle)
 ##     [--rules=classic|gods|mythic|sites,heroes,...] (Classic: no gods; gods: Mythic without mechanics) [--map=small|medium|large|epic]
-##     [--lang=de] (a code of Localization.LANGUAGES; not saved to the settings)
+##     [--lang=de] (a code of Localization.LANGUAGES; not saved to the settings) [--edition=play] (the free part, locked)
+##     [--scale=2.35] (everything that much larger, as AppWindow scales a phone: 2.35 for a 1080x1920 one)
 ## Also a smoke test: a script error on any screen shows in the output.
 
 const SCREENS := ["splash", "main_menu", "new_war", "new_war_rules", "new_war_pantheon", "god_select", "god_book", "account", "settings", "help", "campaigns",
@@ -26,12 +27,15 @@ func _run() -> void:
 	get_tree().current_scene = null
 	var out := "user://screenshots"
 	var win_size := Vector2i(1280, 800)
+	var scale := 1.0
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out = arg.get_slice("=", 1)
 		elif arg.begins_with("--size="):
 			var parts := arg.get_slice("=", 1).split("x")
 			win_size = Vector2i(int(parts[0]), int(parts[1]))
+		elif arg.begins_with("--scale="):
+			scale = float(arg.get_slice("=", 1))
 		elif arg.begins_with("--grid="):
 			GameSettings.ensure_loaded()
 			GameSettings.grid = arg.get_slice("=", 1)
@@ -62,6 +66,7 @@ func _run() -> void:
 	GameSettings.awakening = "start"  # both gods awake, so their bonuses show in the battles
 	GameSettings.show_tips = false  # no pages over the war (and nothing saved to the settings); one is shown below
 	get_window().min_size = Vector2i.ZERO  # phone sizes are smaller than a computer's window may be
+	get_window().content_scale_factor = scale
 	root.size = win_size
 	DisplayServer.window_set_size(win_size)
 	await get_tree().process_frame
@@ -92,6 +97,11 @@ func _run() -> void:
 			await get_tree().process_frame
 		await get_tree().create_timer(0.6).timeout
 		_save(out, screen + suffix)
+		if screen == "main_menu" and Edition.is_limited():  # the offer of the full game (--edition=play)
+			var offer := UnlockOffer.open(get_tree().current_scene)
+			await get_tree().create_timer(0.8).timeout
+			_save(out, "unlock_offer" + suffix)
+			offer.close()
 		if screen == "campaign_screen":  # a story page: the campaign's ending, with its picture
 			get_tree().current_scene._show_ending()
 			await get_tree().create_timer(0.6).timeout

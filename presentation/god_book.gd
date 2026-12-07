@@ -257,9 +257,13 @@ func _buttons(play: bool) -> void:
 		b.custom_minimum_size = Vector2(200, 44)
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		b.tooltip_text = tr("Start a New War with this pantheon and this god.")
-		b.pressed.connect(_play_with)
 		Ui.hover_effect(b)
 		row.add_child(b)
+		if Edition.is_pantheon_locked(_pantheon):  # the full game's pantheon: its offer instead
+			b.text = tr("Unlock the full game")
+			b.pressed.connect(func() -> void: UnlockOffer.open(self))
+		else:
+			b.pressed.connect(_play_with)
 
 
 func _title(text: String) -> void:

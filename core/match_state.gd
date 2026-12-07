@@ -655,7 +655,8 @@ func attack(from: int, to: int, rng: RandomNumberGenerator) -> Dictionary:
 			champions.erase(from)
 			champions[to] = att_champion
 		if built.has(to) and HolySites.STANDING.has(sites[to]):  # the Oracle changes hands with its land
-			result["after"].append(tr("%s takes %s") % [players[a].name, HolySites.site_name(sites[to], look)])
+			var site := HolySites.site_name(sites[to], look)  # ("You take": the player's own name is "You")
+			result["after"].append(tr("You take %s") % site if players[a].name == "You" else tr("%s takes %s") % [players[a].name, site])
 			result["events"].append({"type": "site_taken", "player": a, "from_player": d, "kind": sites[to]})
 		elif built.has(to):  # the defender's site is razed; the new holder may build their own
 			built.erase(to)

@@ -84,6 +84,8 @@ func _ready() -> void:
 					Ui.retheme(self, _backdrop)
 					_show_mode()
 					Music.play(music_track()))
+		if Edition.is_pantheon_locked(id):
+			UnlockOffer.lock(b)
 		_explain_on_hover(b)
 
 	_note = WarSetup.note(_col)

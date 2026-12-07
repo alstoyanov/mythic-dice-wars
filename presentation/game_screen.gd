@@ -443,7 +443,8 @@ func _show_events(events: Array, seen: bool, at: int, speed: float) -> void:
 					_view.float_text(at, tr("%s destroyed") % tr(Forge.NAMES[e["kind"]]), Color(1.0, 0.6, 0.5), 1.4)
 			"site_taken":
 				if seen or who.index == human or int(e["from_player"]) == human:
-					await _show_banner(tr("%s takes %s") % [who.name, HolySites.site_name(e["kind"], state.look)], speed, 1.0, "",
+					var site := HolySites.site_name(e["kind"], state.look)
+					await _show_banner(tr("You take %s") % site if who.index == human else tr("%s takes %s") % [who.name, site], speed, 1.0, "",
 						_sentence(tr(HolySites.RULES[e["kind"]])))
 			"site_razed":
 				if seen:

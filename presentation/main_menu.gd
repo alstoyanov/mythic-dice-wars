@@ -1,7 +1,8 @@
 extends Control
 ## The main menu: the title, the campaigns as a wide banner (the current campaign's painting), the three kinds
 ## of war side by side as cards with icons (New War, Quick War, Online War), and a row of small round buttons:
-## Settings, the Book of the Gods, How to play, Credits, Quit. Fitted to the screen like New War (WarSetup.fit).
+## Settings, the Book of the Gods, How to play, Credits, Quit (and first, in the Play edition before the full
+## game is bought, a padlock that opens its offer: UnlockOffer). Fitted to the screen like New War (WarSetup.fit).
 ##
 ## The cards' icons are assets/ui/menu/<name>.png (docs/art_prompts/17_main_menu.md); until they are painted,
 ## HUD icons or a drawn glyph stand in (FALLBACK).
@@ -41,6 +42,8 @@ func _ready() -> void:
 	var won := CampaignProgress.won_in(current["id"])
 	var progress := tr("All eight campaigns won") if CampaignProgress.is_complete(current["id"]) \
 		else tr("%s — battle %d of %d") % [tr(current["title"]), won + 1, CampaignCatalog.BATTLES]
+	if Edition.is_campaign_locked(current["id"]):
+		progress = tr("%s — in the full game") % tr(current["title"])
 	_banner = _card(_banner_picture(current["id"]), "Campaigns", progress,
 		"Eight campaigns in a chain, from Greece to the Great Ocean, on designed boards.",
 		func() -> void: get_tree().change_scene_to_file("res://presentation/campaigns.tscn"))
@@ -66,6 +69,8 @@ func _ready() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_col.add_child(row)
 	_buttons = row
+	if Edition.is_limited():
+		_round(row, IconButton.Icon.LOCK, "Unlock the full game", func() -> void: UnlockOffer.open(self))
 	_round(row, IconButton.Icon.SETTINGS, "Settings",
 		func() -> void: get_tree().change_scene_to_file("res://presentation/settings.tscn"))
 	_round(row, IconButton.Icon.BOOK, "Book of the Gods: every pantheon and its gods, their powers and their stories",
