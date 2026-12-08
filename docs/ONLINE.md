@@ -18,6 +18,9 @@ email and password). Then the online lobby:
 - **Open a war** for **2 to 6 players**:
   - *Rated* (rating and ranking points), *Friendly* (not rated), or *Long-running* (a day per turn, rated);
   - the realm size, squares or hexagons, the turn order (balanced or classic) and when the secondary gods wake;
+  - the **rules**: *Mythic* with your mechanics (holy sites, omens, heroes, rites, ages, forged dice: those switched on
+    in New War), *Mythic* with the gods only, or *Classic* (no gods, the war begins at once). Wars with mechanics, and
+    Classic ones, need this version of the game: older versions do not see them in the list and cannot join them;
   - who can join: anyone, your friends, or only the players you give the code to.
   It starts as soon as it is full; until then it waits up to 30 minutes.
 - **Wars in progress** (if the game was closed during one, and long-running wars) can be returned to from the lobby.
@@ -125,7 +128,9 @@ needed to resume after a restart). The same card shows what the finished matches
   gods is generated from `core/god_catalog.gd`: `go run gen_catalog.go …` in `rules/v1`). It deals the land, rolls every
   die, checks every action and decides the places. The realm is generated on the server with integer arithmetic only, so
   it is the same on every machine; the game draws the realm it is sent.
-- **Actions** (WebSocket `MAKE_MOVE`): `gods` (before the war), `attack`, `miracle`, `end`. Every accepted action comes
+- **Actions** (WebSocket `MAKE_MOVE`): `gods` (before the war), `attack`, `miracle` (a god's, or a rite's as
+  `rite:<id>`), `end`, and with the mechanics `build` (the Temple), `rite`, `forge` (`bronze` / `fury`) and `march`.
+  Every accepted action comes
   back to every player with its result in the game's own format (the battle as `MatchState.attack` returns it) and the
   whole public state after it.
 - **The game** (`session/online.gd`, `session/online_war.gd`) mirrors that state into a `MatchState`, so the map, the
@@ -133,6 +138,16 @@ needed to resume after a restart). The same card shows what the finished matches
   announced actions one after another, and sends the player's clicks. Its own rules only decide what may be clicked: the
   server checks again (an end-to-end test checks it never refuses one).
 - **Modes**: `ranked-duel`, `ranked-four` (matchmaking), `room` (rated, 2–6), `room-friendly`, `room-async`.
+- **Rules and protocol.** A room's settings carry `mode` (`mythic` | `classic`) and `mechanics` (ids, Mythic only).
+  Rules version 2 (the server's) has rounder territories, Classic wars and the mechanics; wars stored under version 1
+  replay as they were played. This game speaks match protocol 2 (`Online.MATCH_PROTOCOL`): it sends it when opening,
+  listing (`?protocol=2`) and joining rooms and on connecting. A Classic war or one with mechanics needs protocol 2;
+  wars of gods without mechanics (and every quick war) stay open to older versions (protocol 1). With holy sites the
+  realm takes its final shape when the land is dealt: the `war_begins` event carries it, and the game builds the war
+  screen from that realm.
+- **Cloud save** (`session/cloud_save.gd`, autoload `CloudSave`, the switch on the account screen): the campaigns'
+  progress (`user://campaigns.cfg`) as the slot `campaigns`. The server merges two devices: battles won and openings seen
+  only grow, the difficulty and the gods last chosen are the uploading device's.
 - **Server additions** for this game (useful to others): rooms of a chosen size (2–6), matchmaking for more than two
   players, a per-mode step cap, not storing action times, stats that count only in rated matches, a module's own
   explanation of its rankings on the website, the admin switch *keep only results*, and a bounded replay cache.
@@ -146,7 +161,8 @@ go test ./internal/app -run DiceWars     # a rated room of three over WebSockets
 python tools/dicewars-assets/build.py    # the website's dice and god portraits, from this game's art
 
 # the game, against a local server (see the server's README to run one; set the game active in /admin/games)
-godot --path . res://tests/online_e2e.tscn -- --server=http://127.0.0.1:8080 --out=<folder> --players=4
+godot --path . res://tests/online_e2e.tscn -- --server=http://127.0.0.1:8080 --out=<folder> --players=4 [--rules=mechanics|gods|classic]
+godot --headless --path . res://tests/cloud_save_test.tscn -- --server=http://127.0.0.1:8080   # two devices, merged campaigns
 godot --headless --path . res://tests/check_scripts.tscn    # every script compiles (with the autoloads)
 ```
 

@@ -13,6 +13,7 @@ func _ready() -> void:
 	Looks.realm_override = ""
 	CampaignProgress.campaign = ""
 	CampaignProgress.ensure_loaded()
+	CloudSave.restored.connect(func() -> void: get_tree().reload_current_scene())  # another device's progress came in
 	Ui.setup_screen(self)
 	var col := Ui.centered_column(self, 10)
 	Ui.title(col, "Campaigns")

@@ -275,8 +275,16 @@ static func settings_text(mode: String, s: Dictionary) -> String:
 		t.call("hexagons") if str(s.get("grid", "")) == "hex" else t.call("squares")]]
 	if str(s.get("turn_order", "balanced")) == "classic":
 		parts.append(t.call("classic turn order"))
-	if str(s.get("awakening", "milestone")) == "start":
-		parts.append(t.call("both gods awake"))
+	if str(s.get("mode", "mythic")) == "classic":
+		parts.append(t.call("Classic (no gods)"))
+	else:
+		var names: Array[String] = []
+		for id: Variant in s.get("mechanics", []):
+			names.append(t.call(Mechanics.NAMES.get(str(id), str(id))))
+		if not names.is_empty():
+			parts.append(", ".join(names))
+		if str(s.get("awakening", "milestone")) == "start":
+			parts.append(t.call("both gods awake"))
 	return " · ".join(parts)
 
 
@@ -325,6 +333,8 @@ func _show_create() -> void:
 	_pick(grid, "size", "Realm size", sizes.map(func(k: String) -> String: return tr("%s (%d territories)") % [tr(k.capitalize()), MapGenerator.SIZES[k]]),
 		sizes.find(GameSettings.online_size))
 	_pick(grid, "grid", "Board", ["Isometric squares", "Hexagons"], 1 if GameSettings.online_grid == RealmMap.GRID_HEX else 0)
+	_pick(grid, "rules", "Rules", [tr("Mythic: gods and your mechanics (%d)") % _online_mechanics().size(), "Mythic: gods only",
+		"Classic: no gods"], GameSettings.ONLINE_RULES.find(GameSettings.online_rules))
 	_pick(grid, "turn_order", "Turn order", ["Balanced (head start)", "Classic"], 0 if GameSettings.head_start else 1)
 	_pick(grid, "awakening", "Secondary god", [tr("Wakes after %d conquests") % MatchState.AWAKEN_CONQUESTS, "Awake from the start"],
 		0 if GameSettings.awakening == "milestone" else 1)
@@ -347,6 +357,17 @@ func _pick(grid: GridContainer, key: String, label_text: String, items: Array, s
 	_picks[key] = pick
 
 
+## The mythic mechanics of a war the player opens: those of their New War (the Oracle needs the fog of war,
+## which online wars do not have).
+static func _online_mechanics() -> Array[String]:
+	var out: Array[String] = []
+	var on := Mechanics.rules_from(GameSettings.mythic_rules)
+	for id in Mechanics.ALL:
+		if on.has(id):
+			out.append(id)
+	return out
+
+
 func _create() -> void:
 	if _busy:
 		return
@@ -356,10 +377,14 @@ func _create() -> void:
 	GameSettings.online_size = sizes[_picks["size"].selected]
 	GameSettings.online_grid = RealmMap.GRID_HEX if _picks["grid"].selected == 1 else RealmMap.GRID_SQUARE
 	GameSettings.online_visibility = VISIBILITIES[_picks["visibility"].selected]
+	GameSettings.online_rules = GameSettings.ONLINE_RULES[maxi(0, _picks["rules"].selected)]
 	GameSettings.save()
 	var settings := {"players": GameSettings.online_players, "size": GameSettings.online_size, "grid": GameSettings.online_grid,
 		"turn_order": "classic" if _picks["turn_order"].selected == 1 else "balanced",
-		"awakening": "start" if _picks["awakening"].selected == 1 else "milestone"}
+		"awakening": "start" if _picks["awakening"].selected == 1 else "milestone",
+		"mode": "classic" if GameSettings.online_rules == "classic" else "mythic"}
+	if GameSettings.online_rules == "mechanics" and not _online_mechanics().is_empty():
+		settings["mechanics"] = _online_mechanics()
 	_busy = true
 	_say("Opening your war…")
 	var r: Dictionary = await Online.open_game(GameSettings.online_kind, settings, GameSettings.online_visibility)

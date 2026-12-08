@@ -53,6 +53,10 @@ static var online_size: String = "medium"
 static var online_grid: String = "square"
 static var online_kind: String = "room"
 static var online_visibility: String = "public"  ## public | friends | private
+## The rules of a war the player opens: "mechanics" (Mythic with the mechanics of `mythic_rules`), "gods"
+## (Mythic, the gods only: every version of the game can join) or "classic" (no gods).
+const ONLINE_RULES := ["mechanics", "gods", "classic"]
+static var online_rules: String = "mechanics"
 
 
 static func ensure_loaded() -> void:
@@ -109,6 +113,9 @@ static func ensure_loaded() -> void:
 	online_kind = str(cfg.get_value("online", "kind", online_kind))
 	if not ONLINE_KINDS.has(online_kind):
 		online_kind = "room"
+	online_rules = str(cfg.get_value("online", "rules", online_rules))
+	if not ONLINE_RULES.has(online_rules):
+		online_rules = "mechanics"
 	online_visibility = str(cfg.get_value("online", "visibility", online_visibility))
 	if not ["public", "friends", "private"].has(online_visibility):
 		online_visibility = "public"
@@ -188,4 +195,5 @@ static func save() -> void:
 	cfg.set_value("online", "grid", online_grid)
 	cfg.set_value("online", "kind", online_kind)
 	cfg.set_value("online", "visibility", online_visibility)
+	cfg.set_value("online", "rules", online_rules)
 	cfg.save(SETTINGS_PATH)

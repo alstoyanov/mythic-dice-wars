@@ -38,6 +38,15 @@ static func ensure_loaded() -> void:
 			gods[p["id"]] = pick
 
 
+## Reads the file again (cloud save wrote the progress of another device into it).
+static func reload() -> void:
+	_loaded = false
+	won = {}
+	seen = {}
+	gods = {}
+	ensure_loaded()
+
+
 static func save() -> void:
 	ensure_loaded()  # else a save before any read (New War -> Start) would wipe the progress
 	var cfg := ConfigFile.new()

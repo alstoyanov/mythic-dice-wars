@@ -9,7 +9,9 @@ extends Node
 ## Every action's events end with the whole public state, so the mirror never drifts.
 ##
 ## Before the war every player chooses a pantheon and gods: this session sends the player's choice
-## (GameSettings.pantheon / primary / secondary) as soon as the server asks for it.
+## (GameSettings.pantheon / primary / secondary) as soon as the server asks for it. A Classic war has no
+## gods: it begins at once. A Mythic war may have the mythic mechanics (the server's "rules"); with holy
+## sites the realm takes its final shape when the land is dealt (the "war_begins" event carries it).
 
 signal waiting(text: String)  ## connecting, the others still choosing… (a line for the waiting screen)
 signal war_ready  ## the war has begun: `realm` and `state` are known, the screen can be built
@@ -82,7 +84,8 @@ func has_steps() -> bool:
 
 
 ## The oldest announced action, with `state` brought to the position after it:
-## {seat, kind ("attack" | "miracle" | "end" | "left"), result (as MatchState returns it), timeout, why}.
+## {seat, kind ("attack" | "miracle" | "build" | "rite" | "forge" | "march" | "end" | "left"), result (as
+## MatchState returns it), timeout, why}.
 func next_step() -> Dictionary:
 	var step: Dictionary = _queue.pop_front()
 	apply_snapshot(state, step["snapshot"], _names())
@@ -132,6 +135,25 @@ func cast(god_id: String, target: int) -> void:
 
 func end_turn() -> void:
 	_act({"kind": "end"})
+
+
+## Builds the Temple on sacred ground `t`.
+func build(t: int) -> void:
+	_act({"kind": "build", "target": t})
+
+
+func rite(id: String) -> void:
+	_act({"kind": "rite", "rite": id})
+
+
+## Forges a champion die (Forge.BRONZE | Forge.FURY) on stack `t`.
+func forge(kind: String, t: int) -> void:
+	_act({"kind": "forge", "die": kind, "target": t})
+
+
+## The hero takes command of the stack on `to`.
+func march(to: int) -> void:
+	_act({"kind": "march", "to": to})
 
 
 func resign() -> void:
@@ -288,11 +310,8 @@ func _take_turn(turn: Variant) -> void:
 func _on_view(view: Dictionary, seq: int) -> void:
 	if view.is_empty():
 		return
-	if realm == null:
-		realm = realm_from(view.get("map", {}))
-		state = MatchState.new()
-		state.map = realm
-		state.awakening = str(settings.get("awakening", "milestone"))
+	if realm == null or stage != Stage.PLAYING:  # (holy sites reshape the realm when the land is dealt)
+		_take_realm(view.get("map", {}))
 	if seq < _seq:
 		return  # older than what was already received
 	var behind := seq > _seq and not _queue.is_empty()
@@ -321,9 +340,12 @@ func _on_action(p: Dictionary, seq: int) -> void:
 			"battle":
 				step["kind"] = "attack"
 				step["result"] = _battle_result(ev.get("result", {}))
-			"miracle":
-				step["kind"] = "miracle"
+			"miracle", "build", "rite", "forge", "march":
+				step["kind"] = str(ev["type"])
 				step["result"] = _numbers(ev.get("result", {}))
+			"war_begins":
+				if ev.get("map", null) is Dictionary:
+					_take_realm(ev["map"])
 			"turn_ended":
 				step["kind"] = "end"
 				step["timeout"] = bool(ev.get("timeout", false))
@@ -346,6 +368,17 @@ func _on_action(p: Dictionary, seq: int) -> void:
 	step_arrived.emit()
 
 
+## The realm of the war (the first view's; again when the land is dealt, if the holy sites reshaped it).
+func _take_realm(m: Dictionary) -> void:
+	if m.is_empty() and realm != null:
+		return
+	realm = realm_from(m)
+	if state == null:
+		state = MatchState.new()
+		state.awakening = str(settings.get("awakening", "milestone"))
+	state.map = realm
+
+
 func _update_stage(view: Dictionary) -> void:
 	match str(view.get("phase", "")):
 		"CHOOSING":
@@ -357,7 +390,7 @@ func _update_stage(view: Dictionary) -> void:
 					ready += 1
 				if int(p.get("seat", -1)) == seat:
 					mine = p
-			if not mine.is_empty() and not bool(mine.get("chosen", false)) and not _gods_sent:
+			if str(view.get("mode", "mythic")) != "classic" and not mine.is_empty() and not bool(mine.get("chosen", false)) 					and not _gods_sent:
 				_gods_sent = true
 				var gods := choice if not choice.is_empty() else {"pantheon": GameSettings.pantheon,
 					"primary": GameSettings.primary, "secondary": GameSettings.secondary}
@@ -427,14 +460,10 @@ static func apply_snapshot(s: MatchState, snap: Dictionary, names: Dictionary) -
 		var p: MatchState.PlayerState = s.players[int(d.get("seat", 0))]
 		p.name = str(names.get(p.index, "")) if str(names.get(p.index, "")) != "" else TranslationServer.translate("Player %d") % (p.index + 1)
 		p.is_ai = false
-		var gods_changed := false
 		for key in ["pantheon", "primary", "secondary"]:
-			if d.has(key) and str(d[key]) != str(p.get(key)):
+			if d.has(key):
 				p.set(key, str(d[key]))
-				gods_changed = true
-		if bool(d.get("awake", false)) != p.secondary_awake:
-			p.secondary_awake = bool(d.get("awake", false))
-			gods_changed = true
+		p.secondary_awake = bool(d.get("awake", false))
 		p.favor = int(d.get("favor", 0))
 		p.reserve = int(d.get("reserve", 0))
 		p.conquests = int(d.get("conquests", 0))
@@ -444,14 +473,49 @@ static func apply_snapshot(s: MatchState, snap: Dictionary, names: Dictionary) -
 		for g: Variant in d.get("miracles_used", []):
 			used.append(str(g))
 		p.miracles_used = used
-		if gods_changed:
-			s._refresh_effects(p)
+		# The mythic mechanics (absent from a server of rules version 1).
+		p.hero_xp = int(d.get("hero_xp", 0))
+		p.hero_level = int(d.get("hero_level", 1))
+		p.hero_down = int(d.get("hero_down", -1))
+		p.marched = bool(d.get("marched", false))
+		var rites: Array[String] = []
+		for r: Variant in d.get("rites", []):
+			rites.append(str(r))
+		p.rites = rites
+		p.rite_this_turn = bool(d.get("rite_this_turn", false))
+		p.forged_this_turn = bool(d.get("forged_this_turn", false))
+		p.bane_lifted = bool(d.get("bane_lifted", false))
 	s.current = int(snap.get("current", 0))
 	s.turn = int(snap.get("turn", 1))
 	s.round_number = int(snap.get("round", 1))
 	s.attacks_this_turn = int(snap.get("attacks_this_turn", 0))
 	s.attacks_before_awakening = int(snap.get("attacks_before_awakening", 0))
 	s.conquests_this_turn = int(snap.get("conquests_this_turn", 0))
+	var war_rules := {}
+	for id: Variant in snap.get("rules", []):
+		war_rules[str(id)] = true
+	s.rules = war_rules
+	s.sites = _keyed_strings(snap.get("sites", {}))
+	s.champions = _keyed_strings(snap.get("champions", {}))
+	s.built = {}
+	for t: Variant in snap.get("built", {}):
+		if bool(snap["built"][t]):
+			s.built[int(t)] = true
+	s.ground_centres = {}
+	var centres: Variant = snap.get("ground_centres", {})
+	if centres is Dictionary and s.map != null:
+		for t: Variant in centres:  # the server sends the middle's cell
+			var c := int(centres[t])
+			s.ground_centres[int(t)] = RealmMap.layout_pos(s.map.grid, Vector2i(c % s.map.size, c / s.map.size))
+	s.omen = str(snap.get("omen", ""))
+	s.age = int(snap.get("age", -1))
+	var plan: Variant = snap.get("age_plan", {})
+	s.age_plan = {}
+	if plan is Dictionary and not (plan as Dictionary).is_empty():
+		s.age_plan = {"starts": (plan.get("starts", []) as Array).map(func(v: Variant) -> int: return int(v)),
+			"end": int(plan.get("end", 0)), "last": int(plan.get("last", 0)), "long_count": bool(plan.get("long_count", false))}
+	s.decided_winner = int(snap.get("decided_winner", -1))
+	s._refresh_all()  # gods, rites, the age and the omen
 	s.wards.clear()
 	for w: Variant in snap.get("wards", []):
 		var t := int(w[0])
@@ -484,6 +548,14 @@ static func _numbers(v: Variant) -> Variant:
 	return v
 
 
+static func _keyed_strings(d: Variant) -> Dictionary:
+	var out := {}
+	if d is Dictionary:
+		for k: Variant in d:
+			out[int(k)] = str(d[k])
+	return out
+
+
 static func _keyed(d: Variant) -> Dictionary:
 	var out := {}
 	if d is Dictionary:
@@ -509,4 +581,16 @@ static func _turn_result(r: Dictionary) -> Dictionary:
 	var out: Dictionary = _numbers(r)
 	out["placed"] = _keyed(r.get("placed", {}))
 	out["tribute"] = _keyed(r.get("tribute", {}))
+	var events: Array = []
+	for e: Dictionary in r.get("events", []):  # what a new round did: territory- and player-keyed
+		var ev: Dictionary = _numbers(e)
+		if e.has("losses"):
+			ev["losses"] = _keyed(e["losses"])
+		if e.has("poured"):
+			var poured := {}
+			for p: Variant in e["poured"]:
+				poured[int(p)] = _keyed(e["poured"][p])
+			ev["poured"] = poured
+		events.append(ev)
+	out["events"] = events
 	return out

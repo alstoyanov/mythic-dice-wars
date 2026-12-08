@@ -1,6 +1,7 @@
 extends Control
 ## Online account: log in to play online wars against other players (2 to 6), with ratings and
-## ranking points on the Mytholore website. Nothing else needs an account: the game plays offline.
+## ranking points on the Mytholore website, and to keep the campaigns on the account (cloud save,
+## autoload CloudSave). Nothing else needs an account: the game plays offline.
 ## "Sign in with Google" signs the game in through the website (Online.start_web_sign_in): no password
 ## to invent or type. Accounts with a password, and password resets, are made on the website too.
 
@@ -14,6 +15,8 @@ var _web_wait := 0.0
 var _web_until := 0.0
 var _polling := false
 var _popup: JavaScriptObject  ## the browser build's tab for the website, opened at the click
+var _cloud_switch: CheckButton
+var _cloud_status: Label
 
 
 func _ready() -> void:
@@ -21,9 +24,11 @@ func _ready() -> void:
 	Online.account_changed.connect(func() -> void:
 		_web = {}
 		_build())
+	CloudSave.changed.connect(_show_cloud_state)
 	_build()
 	if Online.is_logged_in():
 		Online.refresh_profile()  # the email may have been confirmed since
+		CloudSave.sync()  # the switch may have been changed on the website
 
 
 func _process(delta: float) -> void:
@@ -103,9 +108,67 @@ func _build_logged_in(col: Control) -> void:
 			var r: Dictionary = await Online.resend_confirmation()
 			if is_instance_valid(confirm):
 				confirm.text = tr("Sent. Check your inbox (and the spam folder).") if r["ok"] else r["message"])
+	_build_cloud_save(col)
 	Ui.button(col, tr("Online wars"), func() -> void: get_tree().change_scene_to_file("res://presentation/online_lobby.tscn"))
 	Ui.button(col, tr("My account page"), func() -> void: OS.shell_open(Online.web_url("/account/")))
 	Ui.button(col, tr("Log out"), func() -> void: Online.logout())
+
+
+## The cloud save switch, what it keeps, and how the last sync went.
+func _build_cloud_save(col: Control) -> void:
+	_cloud_switch = CheckButton.new()
+	_cloud_switch.text = tr("Cloud save")
+	_cloud_switch.focus_mode = Control.FOCUS_NONE
+	_cloud_switch.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_cloud_switch.mouse_entered.connect(func() -> void: Sound.play("hover"))
+	_cloud_switch.pressed.connect(func() -> void: Sound.play("toggle"))
+	_cloud_switch.toggled.connect(func(on: bool) -> void:
+		_cloud_switch.disabled = true
+		await CloudSave.set_enabled(on)
+		if is_instance_valid(_cloud_switch):
+			_cloud_switch.disabled = false
+			_show_cloud_state())
+	col.add_child(_cloud_switch)
+	var about := Label.new()
+	about.text = tr("Keeps your campaigns on your account, so you can continue on another device.")
+	about.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	about.modulate = Color(1, 1, 1, 0.7)
+	col.add_child(about)
+	Ui.scaled_font(about, 14)
+	Ui.wrap_to_screen(about)
+	Ui.on_resize(about, func() -> void: about.visible = not Ui.is_short())
+	_cloud_status = Label.new()
+	_cloud_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(_cloud_status)
+	Ui.scaled_font(_cloud_status, 14)
+	Ui.wrap_to_screen(_cloud_status)
+	_show_cloud_state()
+
+
+func _show_cloud_state() -> void:
+	if not is_instance_valid(_cloud_switch) or not is_instance_valid(_cloud_status):
+		return
+	_cloud_switch.set_pressed_no_signal(CloudSave.enabled)
+	var text := tr("Off: your progress stays on this device.")
+	var colour := Color(1, 1, 1, 0.6)
+	if CloudSave.syncing:
+		text = tr("Syncing…")
+	elif CloudSave.last_error != "":
+		text = CloudSave.last_error
+		colour = Color("ff8a7a")
+	elif CloudSave.enabled and CloudSave.last_sync > 0:
+		var t := Time.get_datetime_dict_from_unix_time(CloudSave.last_sync + _utc_offset())
+		text = tr("Saved to your account at %02d:%02d") % [t["hour"], t["minute"]]
+		colour = Color("9fe0a0")
+	elif CloudSave.enabled:
+		text = tr("On")
+	_cloud_status.text = text
+	_cloud_status.add_theme_color_override("font_color", colour)
+
+
+## Seconds to add to UTC for the local clock.
+static func _utc_offset() -> int:
+	return int(Time.get_time_zone_from_system().get("bias", 0)) * 60
 
 
 func _build_login(col: Control) -> void:

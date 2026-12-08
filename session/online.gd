@@ -13,7 +13,8 @@ signal _refresh_done
 
 const GAME_ID := "mythic-dice-wars"
 const CLIENT_VERSION := "1.0.0"  ## Sent as X-Client-Version; the server can require a minimum.
-const MATCH_PROTOCOL := 1  ## The online match messages this build speaks.
+## The online match messages this build speaks: 2 = Classic wars and the mythic mechanics (1: gods only).
+const MATCH_PROTOCOL := 2
 const CONFIG_PATH := "user://online.cfg"
 const DEFAULT_SERVER := "https://games.mytholore.com"  ## Another (a local development server) can be set on the account screen.
 const TIMEOUT := 15.0
@@ -206,13 +207,15 @@ func remove_friend(user_id: String) -> Dictionary:
 	return await api("DELETE", "/api/v1/me/friends/%s" % user_id)
 
 
-## The open games this player may join: "data": {items: [room…]} (see open_game()).
+## The open games this player may join (those this build can play): "data": {items: [room…]} (see
+## open_game()).
 func open_games() -> Dictionary:
-	return await api("GET", "/api/v1/games/%s/rooms" % GAME_ID)
+	return await api("GET", "/api/v1/games/%s/rooms?protocol=%d" % [GAME_ID, MATCH_PROTOCOL])
 
 
 ## Opens a war: `mode` "room" (rated), "room-friendly" or "room-async" (a day per turn); `settings`
-## {players (2-6), size, grid, turn_order, awakening}; `visibility`: "public" (anyone sees it), "friends"
+## {players (2-6), size, grid, turn_order, awakening, mode ("classic" | "mythic"), mechanics ([ids], Mythic
+## only)}; `visibility`: "public" (anyone sees it), "friends"
 ## or "private" (joined with its code only). "data": {room_code, status, visibility, host, settings,
 ## seats, seats_taken, …}.
 func open_game(mode: String, settings: Dictionary, visibility: String) -> Dictionary:
@@ -221,8 +224,10 @@ func open_game(mode: String, settings: Dictionary, visibility: String) -> Dictio
 
 
 ## Joins a game by its code; once it is full "data" has status STARTED and the match_id.
+## A war whose rules need a newer game answers client_outdated.
 func join_game(code: String) -> Dictionary:
-	return await api("POST", "/api/v1/games/%s/rooms/%s/join" % [GAME_ID, code.strip_edges().to_upper()])
+	return await api("POST", "/api/v1/games/%s/rooms/%s/join" % [GAME_ID, code.strip_edges().to_upper()],
+		{"protocol": MATCH_PROTOCOL})
 
 
 ## A war this player opened or joined: status WAITING until it is full, then STARTED with the match_id.

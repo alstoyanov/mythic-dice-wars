@@ -41,7 +41,7 @@ An empty set means no mechanics. The rule set is fixed for the whole war, saved 
 |---|---|
 | **New War / Quick War** | New War's *Rules* step: **Classic** (no mechanics, and no gods either) or **Mythic** (the gods, and a switch for each mechanic, all on at first) |
 | **Campaigns** | every mechanic introduced by this campaign or an earlier one (§12) |
-| **Online** | always Classic: the server runs the Classic rules (ONLINE.md); the lobby offers no Rules option |
+| **Online** | the lobby's *Rules* when opening a war: **Mythic with your mechanics** (those switched on in New War), **Mythic, gods only**, or **Classic** (no gods). The server runs the same rules (rules version 2, ONLINE.md); the Oracle is never in an online war (it needs the fog of war). Quick wars (matchmaking) are Mythic, gods only. |
 
 ### 2.2 Turning a mechanic off for the whole game (kill switch)
 `Mechanics.AVAILABLE` in `core/mechanics.gd` has one line per mechanic (and one for the Epic size). Set one to `false`
@@ -557,7 +557,6 @@ generator's names, and are listed in `MYTHIC` in `tools/generated_art.py`; to ma
 | 16 buildings | 9 (a row of 3 per realm: the Temple's 1 is used, the Greek 2 as `assets/buildings/oracle.png`; 3, the wonder, no longer) | `assets/buildings/<realm>/1-3.png` | the buildings on the map |
 
 ## 17. Not in this version
-- Online play with these mechanics (the Go server runs Classic).
 - A battle objective that requires the new mechanic (e.g. "hold both temples for 3 turns").
 - Epic map helpers beyond the camera: a minimap and arrows at the screen's edge.
 - Pantheon-specific rites and hero signature powers.

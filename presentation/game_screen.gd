@@ -723,6 +723,13 @@ func _on_territory_clicked(t: int) -> void:
 			return
 		var kind := _forging
 		_cancel()
+		if online != null:  # the server checks it; it comes back as an announced action
+			if kind != "":
+				online.forge(kind, t)
+			else:
+				online.march(t)
+			_update_hud()
+			return
 		_busy = true
 		if kind != "":
 			await _show_forge(state.forge(kind, t), GameSettings.animation_factor())
@@ -888,6 +895,10 @@ func _on_build() -> void:
 
 
 func _build(t: int) -> void:
+	if online != null:
+		online.build(t)
+		_update_hud()
+		return
 	_busy = true
 	await _show_build(state.build(t), GameSettings.animation_factor())
 	_busy = false
@@ -983,6 +994,10 @@ func _show_rites() -> void:
 		if not _human_turn() or state.rite_block_reason(id) != "":
 			return
 		_cancel()
+		if online != null:
+			online.rite(id)
+			_update_hud()
+			return
 		_busy = true
 		await _show_rite(state.buy_rite(id), GameSettings.animation_factor())
 		_busy = false
@@ -1384,6 +1399,14 @@ func _pump() -> void:
 				await _show_battle(step["result"], speed, true)
 			"miracle":
 				await _show_cast(step["result"], step["seat"], speed)
+			"build":
+				await _show_build(step["result"], speed)
+			"rite":
+				await _show_rite(step["result"], speed)
+			"forge":
+				await _show_forge(step["result"], speed)
+			"march":
+				await _show_march(step["result"], speed)
 			"end":
 				if bool(step.get("timeout", false)) and not mine:
 					_say(tr("%s ran out of time.") % state.players[step["seat"]].name)

@@ -5,12 +5,17 @@ extends Node
 ## action the game's own rules allowed, that the war ends with places and points, and that its replay
 ## exists. Takes screenshots on the way (needs a window, not --headless):
 ##   godot --path . res://tests/online_e2e.tscn -- --server=http://127.0.0.1:8097 --out=<folder> [--players=3]
+##     [--rules=mechanics|gods|classic]
+## With --rules=mechanics (the default) the war has every mythic mechanic, and both players also build
+## Temples, take rites, forge dice and march their heroes whenever the game's rules allow it.
 
 const TIMEOUT := 300.0
 
 var server := "http://127.0.0.1:8097"
 var out := ""
 var players := 2
+var rules := "mechanics"
+var _rng := RandomNumberGenerator.new()
 var screen: Node
 var bots: Array[OnlineWar] = []
 var _t := 0.0
@@ -28,6 +33,8 @@ func _ready() -> void:
 			out = arg.get_slice("=", 1)
 		elif arg.begins_with("--players="):
 			players = clampi(int(arg.get_slice("=", 1)), 2, 6)
+		elif arg.begins_with("--rules="):
+			rules = arg.get_slice("=", 1)
 	get_window().size = Vector2i(1280, 800)
 	GameSettings.ensure_loaded()
 	GameSettings.anim_speed = 2  # very fast
@@ -58,7 +65,13 @@ func _ready() -> void:
 		lobby._mode = 0
 		lobby.queue_free()
 		await get_tree().process_frame
-	var opened: Dictionary = await Online.open_game("room", {"players": players, "size": "small", "grid": "square"}, "private")
+	var settings := {"players": players, "size": "small", "grid": "square"}
+	if rules == "classic":
+		settings["mode"] = "classic"
+	elif rules == "mechanics":
+		settings["mode"] = "mythic"
+		settings["mechanics"] = Array(Mechanics.ALL)
+	var opened: Dictionary = await Online.open_game("room", settings, "private")
 	if opened["status"] != 201:
 		_fail("opening the war: %s" % Online.error_text(opened))
 		return
@@ -124,6 +137,8 @@ func _process(delta: float) -> void:
 		return
 	if screen._human_turn():
 		_shot_once("online_my_turn", true)
+		if _mechanic(screen.state, screen.human, screen.online, screen):
+			return
 		var a := _pick_attack(screen.state, screen.human)
 		if a.is_empty():
 			screen._on_end_turn()
@@ -141,10 +156,39 @@ static func _pick_attack(s: MatchState, me: int) -> Array:
 	return []
 
 
+## Now and then one of the mythic mechanics' actions the game's rules allow (through the game screen for
+## a Temple, like a click on Build). Returns whether one was sent.
+func _mechanic(s: MatchState, me: int, war: OnlineWar, game: Node = null) -> bool:
+	if s.rules.is_empty() or _rng.randi_range(0, 2) != 0:
+		return false
+	for g: int in s.sites:
+		if s.build_block_reason(g) == "":
+			if game != null:
+				game._build(g)
+			else:
+				war.build(g)
+			return true
+	for r: Dictionary in Rites.RITES:
+		if s.rite_block_reason(r["id"]) == "":
+			war.rite(r["id"])
+			return true
+	for t in s.territories_of(me):
+		if s.dice[t] >= 4 and s.forge_block_reason(Forge.BRONZE, t) == "":
+			war.forge(Forge.FURY if t % 2 == 1 else Forge.BRONZE, t)
+			return true
+	for t in s.territories_of(me):
+		if s.march_block_reason(t) == "" and s.dice[t] > s.dice[s.hero_at(me)]:
+			war.march(t)
+			return true
+	return false
+
+
 func _bot(war: OnlineWar) -> void:
 	while war.has_steps():
 		war.next_step()
 	if war.can_act():
+		if _mechanic(war.state, war.seat, war):
+			return
 		var a := _pick_attack(war.state, war.seat)
 		if a.is_empty():
 			war.end_turn()
@@ -162,10 +206,21 @@ func _finish() -> void:
 		refused += war.refused
 	var replay: Dictionary = await Online.api("GET", "/api/v1/games/%s/matches/%s/replay" % [Online.GAME_ID, screen.online.match_id])
 	var steps: int = replay["data"].get("steps", []).size() if replay["status"] == 200 else -1
+	var kinds := {}
+	if replay["status"] == 200:
+		for s: Dictionary in replay["data"].get("steps", []):
+			var a: Variant = s.get("action", {})
+			var k := str(a.get("kind", "")) if a is Dictionary else ""
+			if k != "":
+				kinds[k] = int(kinds.get(k, 0)) + 1
+	print("E2E: actions by kind ", kinds)
 	print("E2E: A finished %s of %d, %s points, rating %s → %s, rated %s; %d actions in the replay; %d refused" % [
 		r.get("place", "?"), r.get("players", 0), r.get("points", 0), r.get("rating_before", "-"), r.get("rating_after", "-"),
 		r.get("rated", false), steps, refused])
 	var ok: bool = r.has("place") and steps > 0 and refused == 0
+	if rules == "mechanics" and not (kinds.has("rite") or kinds.has("build") or kinds.has("forge") or kinds.has("march")):
+		ok = false
+		print("E2E: no mechanic was used")
 	print("E2E: ", "OK" if ok else "FAILED")
 	get_tree().quit(0 if ok else 1)
 

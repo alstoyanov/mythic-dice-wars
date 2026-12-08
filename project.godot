@@ -27,6 +27,7 @@ Sound="*res://presentation/sound.gd"
 Music="*res://presentation/music.gd"
 Online="*res://session/online.gd"
 Store="*res://session/store.gd"
+CloudSave="*res://session/cloud_save.gd"
 
 [display]
 
